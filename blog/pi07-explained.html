@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>document.documentElement.classList.add("js");</script>
+<title>How π0.7 learns from its mistakes without repeating them · Phi</title>
+<meta name="author" content="Parv Patodia">
+<meta name="description" content="π0.7 kept π0.5's layout and changed what the robot is told. Every training episode carries a note on how it went, so failures stay in the data while the robot is asked for the good kind.">
+<meta name="theme-color" content="#ECE7DC">
+<meta property="og:type" content="article">
+<meta property="article:author" content="Parv Patodia">
+<meta property="og:title" content="How π0.7 learns from its mistakes without repeating them">
+<meta property="og:description" content="π0.7 kept π0.5's layout and changed what the robot is told. Every training episode carries a note on how it went, so failures stay in the data while the robot is asked for the good kind.">
+<meta property="og:image" content="https://physical-hardware-intelligence.github.io/assets/phi-og.png">
+<meta property="og:url" content="https://physical-hardware-intelligence.github.io/blog/pi07-explained.html">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://physical-hardware-intelligence.github.io/assets/phi-og.png">
+<link rel="icon" href="../assets/phi-mark-ink.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+<style>
+  .bp{max-width:none;margin:0 auto}
+  .bp-wrap{max-width:720px;margin:0 auto;padding:clamp(86px,11vh,112px) clamp(20px,5vw,44px) 0}
+  .bp-back{font-family:var(--mono);font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);
+    display:inline-block;margin-bottom:clamp(22px,3vw,32px);border-bottom:1px solid transparent}
+  .bp-back:hover{color:var(--ink);border-color:var(--line-2)}
+  .bp-meta{display:flex;flex-wrap:wrap;gap:6px 20px;font-family:var(--mono);font-size:11.5px;letter-spacing:.07em;
+    text-transform:uppercase;color:var(--ink-3);margin:0 0 18px;align-items:center}
+  .bp-meta .rt{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line-2);
+    border-radius:2px;color:var(--ink);background:var(--paper-2);letter-spacing:.06em}
+  .bp-meta .rt b{font-family:var(--disp);font-size:14px;font-weight:600;letter-spacing:0;color:var(--apple)}
+  .bp h1{font-family:var(--disp);font-size:clamp(2rem,4.6vw,3rem);font-weight:500;line-height:1.07;letter-spacing:-.021em;margin:0}
+  .bp .dek{font-size:clamp(1.06rem,1.7vw,1.2rem);color:var(--ink-2);margin:20px 0 0;line-height:1.55;max-width:54ch}
+  .bp-rule{border:0;border-top:1px solid var(--ink);margin:clamp(30px,4vw,44px) 0 clamp(26px,3.4vw,38px)}
+
+  .bp-body{font-size:1.06rem;line-height:1.72}
+  .bp-body p{margin:0 0 1.15em}
+  .bp-body .lede{font-size:1.2rem;line-height:1.62}
+  .bp-body h2{font-family:var(--disp);font-size:clamp(1.24rem,2.3vw,1.56rem);font-weight:500;letter-spacing:-.012em;
+    line-height:1.2;margin:clamp(40px,5vw,62px) 0 .6em}
+  .bp-body h2 .hn{font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.12em;
+    color:var(--ink-3);display:block;margin-bottom:8px}
+  .bp-body strong{font-weight:500;color:var(--ink)}
+  .bp-body em{font-style:italic}
+  .bp-body a{border-bottom:1px solid var(--line-2);transition:border-color .2s}
+  .bp-body a:hover{border-color:var(--apple);color:var(--apple)}
+  .bp-body code{font-family:var(--mono);font-size:.86em;background:var(--paper-2);
+    padding:.1em .34em;border-radius:2px;color:var(--ink)}
+  .bp-body .mono{font-family:var(--mono);font-size:.82rem;line-height:1.85;color:var(--ink-2);
+    background:var(--paper-2);border:1px solid var(--line);padding:14px 16px;margin:1.3em 0;
+    overflow-x:auto;white-space:pre}
+  .bp-body .mono b{color:var(--apple);font-weight:500}
+
+  .gl{border-bottom:1px dotted var(--ink-3);cursor:help;position:relative;
+    background:none;border-left:0;border-right:0;border-top:0;padding:0;font:inherit;color:inherit}
+  .gl::after{content:attr(data-def);position:absolute;left:50%;bottom:calc(100% + 9px);
+    transform:translateX(-50%);width:max-content;max-width:min(300px,70vw);
+    background:var(--ink);color:var(--paper);font-family:var(--serif);font-size:.86rem;
+    font-weight:400;line-height:1.45;letter-spacing:0;text-align:left;text-transform:none;
+    padding:9px 12px;border-radius:3px;z-index:40;
+    opacity:0;visibility:hidden;transition:opacity .16s var(--ease),visibility .16s;pointer-events:none}
+  .gl::before{content:"";position:absolute;left:50%;bottom:calc(100% + 3px);transform:translateX(-50%);
+    border:6px solid transparent;border-top-color:var(--ink);z-index:41;
+    opacity:0;visibility:hidden;transition:opacity .16s var(--ease),visibility .16s;pointer-events:none}
+  .gl:hover::after,.gl:hover::before,.gl:focus::after,.gl:focus::before{opacity:1;visibility:visible}
+  .gl:focus{outline:2px solid var(--ink);outline-offset:3px;border-radius:1px}
+
+  .fig{margin:clamp(30px,4vw,46px) 0;padding:0}
+  .fig.wide{margin-left:calc(50% - min(50vw - 22px, 470px));width:min(100vw - 44px,940px)}
+  .fig svg{display:block;width:100%;height:auto;background:var(--paper-2);border:1px solid var(--line)}
+  .fig figcaption{margin-top:11px;font-size:.9rem;line-height:1.5;color:var(--ink-3);
+    max-width:640px;margin-left:auto;margin-right:auto}
+  .fig .ttl{font-family:var(--mono);font-size:10px;letter-spacing:.14em;fill:var(--ink-3)}
+  .fig .lbl{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;fill:var(--ink-3)}
+  .fig .say{font-family:var(--serif);font-size:13px;fill:var(--ink-2)}
+  .fig .big{font-family:var(--disp);font-size:15px;font-weight:500;fill:var(--ink)}
+  .fig .num{font-family:var(--mono);font-size:12px;fill:var(--ink)}
+  .fig .red{font-family:var(--serif);font-size:12.5px;font-style:italic;fill:var(--apple)}
+  .fig .mn{font-family:var(--mono);font-size:11px;fill:var(--ink-2)}
+  .fig .bx{fill:none;stroke:var(--ink);stroke-width:1}
+  .fig .bxd{fill:none;stroke:var(--line-2);stroke-width:1;stroke-dasharray:5 4}
+  .fig .fp{fill:var(--paper)}
+  .fig .fe{fill:var(--paper-2)}
+  .fig .st{stroke:var(--ink-2);stroke-width:1;fill:none}
+  .fig .sl{stroke:var(--line-2);stroke-width:1;fill:none}
+  .fig .sa{stroke:var(--apple);stroke-width:1.5;fill:none}
+  .fig .fa{fill:var(--apple)}
+  .fig .fi{fill:var(--ink)}
+  .fig .fk{fill:var(--ink-3)}
+  .fig .ok{fill:var(--apple);fill-opacity:.16;stroke:var(--apple);stroke-width:.75}
+  .fig .no{fill:none;stroke:var(--line-2);stroke-width:.75}
+
+  .ctl output b{font-family:var(--disp);font-size:17px;font-weight:600;color:var(--apple)}
+
+  .tb{width:100%;border-collapse:collapse;margin:clamp(18px,2.4vw,26px) 0;font-size:.93rem}
+  .tb caption{caption-side:bottom;margin-top:10px;font-size:.87rem;line-height:1.5;color:var(--ink-3);text-align:left}
+  .tb th{font-family:var(--mono);font-size:10px;letter-spacing:.09em;text-transform:uppercase;
+    color:var(--ink-3);font-weight:500;text-align:left;padding:0 10px 7px 0;border-bottom:1px solid var(--ink)}
+  .tb td{padding:7px 10px 7px 0;border-bottom:1px solid var(--line);color:var(--ink-2)}
+  .tb td:first-child{color:var(--ink)}
+  .tb .r{text-align:right;font-family:var(--mono);font-size:.9rem}
+  .tb tr.w td{color:var(--ink);font-weight:500}
+  .tb tr.w td:last-child{color:var(--apple)}
+  .tb tr.sec td{border-bottom:0;padding-top:16px;font-family:var(--mono);font-size:10px;
+    letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3)}
+
+  .bp-src{max-width:720px;margin:0 auto;padding:clamp(40px,5vw,60px) clamp(20px,5vw,44px) 0}
+  .bp-src h2{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--ink-3);border-bottom:1px solid var(--line-2);padding-bottom:9px;margin:0 0 16px}
+  .bp-src ol{list-style:none;counter-reset:s;margin:0;padding:0}
+  .bp-src li{counter-increment:s;position:relative;padding:0 0 15px 34px;font-size:.95rem;line-height:1.5}
+  .bp-src li::before{content:counter(s,decimal-leading-zero);position:absolute;left:0;top:2px;
+    font-family:var(--mono);font-size:11px;color:var(--ink-3)}
+  .bp-src a{border-bottom:1px solid var(--line-2)}
+  .bp-src a:hover{border-color:var(--apple);color:var(--apple)}
+  .bp-src span{display:block;color:var(--ink-3);font-size:.88rem;margin-top:3px}
+
+  .bp-body .q{font-family:var(--disp);font-size:1.1rem;font-weight:500;line-height:1.35;color:var(--ink);
+    margin:1.7em 0 .45em;letter-spacing:-.005em}
+  .bp-body .eq{font-family:var(--mono);font-size:.95rem;color:var(--ink);background:var(--paper-2);
+    border:1px solid var(--line);padding:14px 16px;margin:1.3em 0;overflow-x:auto;white-space:nowrap}
+  .bp-body .eq i{font-family:var(--serif);font-size:1.08rem}
+  @media (max-width:620px){
+    .bp-body{font-size:1.02rem} .bp-body .lede{font-size:1.1rem}
+    .fig.wide{margin-left:0;width:100%} .tb{font-size:.86rem} .bp-body .mono,.bp-body .eq{font-size:.74rem}
+  }
+  .bp-src .reveal,.bp-src h2,.bp-src ol{opacity:1;transform:none}
+</style>
+<style>
+  .bp .how{font-family:var(--mono);font-size:11.5px;letter-spacing:.05em;color:var(--ink-3);margin:16px 0 0}
+  .gl::after,.gl::before{content:none!important;display:none!important}
+  .gl{transition:color .15s,border-color .15s;text-align:inherit}
+  .tb th.nc{text-transform:none;font-size:12px;letter-spacing:.02em}
+  .gl:hover,.gl[aria-expanded="true"]{color:var(--apple);border-bottom-color:var(--apple)}
+  .gl:focus{outline:none}
+  .gl:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:1px}
+  .glpop{position:fixed;left:0;top:0;z-index:60;width:max-content;max-width:min(320px,calc(100vw - 24px));
+    background:var(--ink);color:var(--paper);font-family:var(--serif);font-size:.95rem;line-height:1.45;
+    padding:10px 14px 11px;border-radius:4px;box-shadow:0 10px 28px rgba(27,23,18,.2);
+    opacity:0;transform:translateY(6px);transition:opacity .18s var(--ease),transform .18s var(--ease);pointer-events:none}
+  .glpop.on{opacity:1;transform:none;pointer-events:auto}
+  .glpop.dn{transform:translateY(-6px)} .glpop.dn.on{transform:none}
+  .glpop b{display:block;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--line-2);margin-bottom:4px}
+  .glpop::after{content:"";position:absolute;left:var(--ax,50%);transform:translateX(-50%);border:6px solid transparent}
+  .glpop.up::after{top:100%;border-top-color:var(--ink)}
+  .glpop.dn::after{bottom:100%;border-bottom-color:var(--ink)}
+
+  .wg{margin:clamp(26px,3.6vw,40px) 0;border:1px solid var(--line);background:var(--paper-2);padding:18px 18px 14px}
+  .wg-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 14px}
+  .wg-h h3{font-family:var(--disp);font-size:1.06rem;font-weight:500;margin:0;line-height:1.3}
+  .wg-h .rd{font-family:var(--mono);font-size:12px;color:var(--ink-2);white-space:nowrap}
+  .seg{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .seg button{font-family:var(--serif);font-size:.95rem;background:var(--paper);color:var(--ink-2);
+    border:1px solid var(--line-2);border-radius:3px;padding:5px 11px;cursor:pointer;
+    transition:border-color .2s var(--ease),color .2s,box-shadow .2s}
+  .seg button:hover{color:var(--ink);border-color:var(--ink-3)}
+  .seg button[aria-pressed="true"]{color:var(--ink);border-color:var(--apple);box-shadow:inset 0 0 0 1px var(--apple)}
+  .seg button:disabled{opacity:.45;cursor:default}
+  .rng{display:flex;align-items:center;gap:12px;margin:0 0 14px;font-family:var(--mono);font-size:12px;color:var(--ink-2)}
+  .rng input{flex:1;min-width:0;accent-color:var(--apple)}
+  .rng output{min-width:3em;text-align:right;color:var(--ink);font-size:13px}
+  .bars{display:grid;gap:9px}
+  .bar{display:grid;grid-template-columns:9.5em 1fr 3.2em;align-items:center;gap:10px;font-size:.97rem}
+  .bar .tr{height:15px;background:var(--paper);border:1px solid var(--line)}
+  .bar .fl{height:100%;width:0;background:var(--ink-2);transition:width .55s var(--ease)}
+  .bar.slip .fl{background:var(--apple)}
+  .bar .pc{font-family:var(--mono);font-size:12.5px;text-align:right;color:var(--ink)}
+  .wg-say{margin:12px 0 0!important;font-size:1rem;color:var(--ink);min-height:3.1em}
+  .wg-note{margin:6px 0 0!important;font-size:.88rem;color:var(--ink-3)}
+  .wsvg{display:block;width:100%;height:auto;background:var(--paper);border:1px solid var(--line);margin:0 0 14px}
+  .wsvg .w-t{font-family:var(--mono);font-size:14px;fill:var(--ink-2)}
+  .wsvg .w-r{font-family:var(--serif);font-size:18px;font-style:italic;fill:var(--apple)}
+  .wsvg .w-u{stroke:var(--ink-3);stroke-width:2}
+  .wsvg .w-c{stroke:var(--ink);stroke-width:2}
+  .wsvg .w-s{stroke:var(--apple);stroke-width:2.5}
+  .wsvg .w-g{stroke:var(--line-2);stroke-width:1.2;stroke-dasharray:5 4}
+  .wsvg line,.wsvg text{transition:opacity .25s var(--ease)}
+  .prompt{font-family:var(--mono);font-size:.84rem;background:var(--paper);border:1px solid var(--line);padding:7px 0;margin:0 0 14px}
+  .prompt button{display:block;width:100%;text-align:left;font:inherit;color:var(--ink-2);background:none;border:0;
+    border-left:3px solid transparent;padding:5px 14px;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+  .prompt button.lab{color:var(--apple)}
+  .prompt button:hover{background:var(--paper-2)}
+  .prompt button[aria-pressed="true"]{border-left-color:var(--apple);color:var(--ink);background:var(--paper-2)}
+  .pcard{transition:opacity .22s var(--ease),transform .22s var(--ease)}
+  .pcard.swap{opacity:0;transform:translateY(5px)}
+  .pcard h4{font-family:var(--disp);font-size:1.02rem;font-weight:500;margin:0 0 9px}
+  .pcard dl{display:grid;grid-template-columns:8em 1fr;gap:7px 14px;margin:0;font-size:.97rem}
+  .pcard dt{font-family:var(--mono);font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);padding-top:4px}
+  .pcard dd{margin:0;color:var(--ink-2)}
+  .more{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:1.5em 0}
+  .more+.more{border-top:0;margin-top:-1.5em}
+  .more summary{cursor:pointer;list-style:none;padding:12px 0;display:flex;gap:10px;align-items:baseline;
+    font-family:var(--disp);font-size:1.02rem;color:var(--ink)}
+  .more summary::-webkit-details-marker{display:none}
+  .more summary::before{content:"+";font-family:var(--mono);color:var(--apple);width:1em;flex:none}
+  .more[open] summary::before{content:"\2212"}
+  .more summary small{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+  .more .in{padding:0 0 12px 1.65em;font-size:1rem}
+  .more[open] .in{animation:mo .28s var(--ease)}
+  @keyframes mo{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--ink);border-bottom:1px solid var(--line);margin:1.4em 0 1.6em}
+  .stats div{padding:14px 14px 13px 0}
+  .stats b{display:block;font-family:var(--disp);font-size:clamp(1.8rem,4vw,2.4rem);font-weight:500;color:var(--apple);line-height:1.05}
+  .stats span{display:block;margin-top:6px;font-size:.92rem;line-height:1.4;color:var(--ink-2)}
+
+  .wsvg .lgt{font-family:var(--serif);font-size:17px;fill:var(--ink-2);white-space:pre}
+  .wsvg .lbl2{font-family:var(--serif);font-size:19px;fill:var(--ink)}
+  .wsvg .lbl2.red{fill:var(--apple)}
+  .wsvg .sym{font-style:italic;font-family:var(--serif)}
+  .wsvg .sub{font-size:72%}
+  .wsvg .lane{font-family:var(--serif);font-size:14.5px;fill:var(--ink-2)}
+  .arch .zone{font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;fill:var(--ink-3)}
+  .arch .bus{fill:var(--paper);stroke:var(--line-2);stroke-width:1}
+  .arch .stopt{font-family:var(--serif);font-size:14px;font-style:italic;fill:var(--apple)}
+  .arch .blk{cursor:pointer;outline:none}
+  .arch .blk rect{fill:var(--paper);stroke:var(--ink-2);stroke-width:1.2;transition:fill .25s var(--ease),stroke .25s,stroke-width .25s}
+  .arch .blk.big rect{fill:var(--paper-2)}
+  .arch .blk.hit rect,.arch .blk.hit:hover rect,.arch .blk.hit.on rect{fill:transparent;stroke:none}
+  .arch .blk.dash rect{stroke-dasharray:5 4}
+  .arch .blk:hover rect,.arch .blk:focus-visible rect{stroke:var(--apple)}
+  .arch .blk.on rect{stroke:var(--apple);stroke-width:2.4;fill:rgba(178,58,46,.10)}
+  .arch .b1{font-family:var(--serif);font-size:17px;fill:var(--ink)}
+  .arch .big .b1{font-family:var(--disp);font-size:18px;font-weight:500}
+  .arch .b2{font-family:var(--serif);font-size:14.5px;font-style:italic;fill:var(--ink-2)}
+  .arch .ar{stroke:var(--ink-2);stroke-width:1.2;fill:none}
+  .arch .rung{stroke:var(--ink-2);stroke-width:1.2;transition:stroke .25s}
+  .arch.hl-rungs .rung{stroke:var(--apple);stroke-width:2.2}
+  .arch .bar-x{stroke:var(--apple);stroke-width:3;stroke-dasharray:6 4}
+  .arch .loop{stroke:var(--apple);stroke-width:1.5;fill:none;stroke-dasharray:5 4}
+  .arch .tr-only,.arch .run-only{transition:opacity .3s var(--ease)}
+  .arch.train .run-only,.arch:not(.train) .tr-only{opacity:0;pointer-events:none}
+  .arch.flow .rung{stroke-dasharray:4 4;animation:flowx .6s linear infinite}
+  @keyframes flowx{to{stroke-dashoffset:-8}}
+  #dn-svg .pt{fill:var(--ink-2);transition:cy .45s var(--ease)}
+  #dn-svg .pt.pl{fill:var(--apple)}
+  #dn-svg path.ln{fill:none;stroke:var(--ink-2);stroke-width:1.2;transition:d .45s var(--ease)}
+  @media (prefers-reduced-motion:reduce){.arch.flow .rung{animation:none}#dn-svg .pt,#dn-svg path.ln{transition:none}}
+  @media (max-width:620px){
+    .wg{padding:14px 12px 12px} .bar{grid-template-columns:7.2em 1fr 3em;font-size:.9rem}
+    .pcard dl{grid-template-columns:1fr;gap:2px} .pcard dd{margin-bottom:8px}
+    .stats{grid-template-columns:1fr} .stats div{border-bottom:1px solid var(--line)} .stats div:last-child{border-bottom:0}
+  }
+  @media (prefers-reduced-motion:reduce){.bar .fl,.pcard,.glpop,.wsvg line,.wsvg text{transition:none}.more[open] .in{animation:none}}
+</style>
+</head>
+<body>
+<header class="nav" id="nav">
+  <a class="brand" href="../index.html" aria-label="Phi, Physical Hardware Intelligence, home">
+    <img src="../assets/phi-mark-ink.svg" width="30" height="30" alt="" class="brand-mark">
+  </a>
+  <nav class="nav-links" id="navLinks">
+    <a href="../index.html">Home</a>
+    <a href="../index.html#schedule">Schedule</a>
+    <a href="../learn.html">Learn</a>
+    <a href="../research.html">Research</a>
+    <a href="index.html" class="active">Writing</a>
+    <a href="../industry.html">Industry</a>
+  </nav>
+  <button class="nav-toggle" id="navToggle" aria-label="Toggle menu" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+</header>
+
+<main id="top" class="bp">
+  <article>
+    <div class="bp-wrap">
+      <a class="bp-back" href="index.html">&#8592; Writing</a>
+      <p class="bp-meta"><span class="rt"><b>10 min</b> read</span><span>29 November 2026</span><span>Written by Parv Patodia</span><span>Physical Hardware Intelligence</span></p>
+      <h1>How π0.7 learns from its mistakes without repeating them</h1>
+      <p class="dek">Physical Intelligence's π0.7 keeps every failed attempt in its training data and still folds cleanly and fast. Each attempt gets a short note on how it went, and the robot gets to ask which kind of attempt it wants to repeat.</p>
+      <p class="how">Tap any dotted word for a plain definition. The boxes with buttons are live, so try them.</p>
+      <hr class="bp-rule">
+      <div class="bp-body">
+
+<p class="lede">Watch a robot fold laundry for an afternoon and you will see it fail a lot. The gripper closes a centimetre too early and the hem slides out. A sleeve gets tucked under instead of folded over. The robot pauses, grabs again, and carries on.</p>
+
+<p>Those failures are some of the most useful data a robot ever collects, because they are the only record of what to do when things go wrong. They are also a trap, because a robot trained to copy its own attempts copies the slips along with everything else.</p>
+
+<p>We walked straight into that trap. We let <a href="learning-to-fold-1.html">our folding policy</a> practise in simulation, kept all of its <button type="button" class="gl" data-def="Attempts the robot made on its own, recorded so it can learn from them.">rollouts</button>, about a third of them failures, and trained it on the pile. It came out worse, folding 319 of 500 test starts where it had folded 341 of 499 before.</p>
+
+<p>The usual way out is to throw the failures away and train only on the good runs. That works, but it wastes data, and it leaves the robot lost the first time something slips. π0.7 takes a third route. It keeps every <button type="button" class="gl" data-def="One full attempt at a task, from start to finish.">episode</button>, writes a short note on each one saying how it went, and when the robot runs, the <button type="button" class="gl" data-def="What the robot is told before it acts: the task, the labels and a few other lines, read alongside the camera pictures.">prompt</button> asks for the kind of episode it wants.</p>
+
+<p>That note is made of a few labels, and the labels are the thread through this whole post. We start with why copying copies mistakes, then read the labels line by line, watch π0.7 turn them up like a volume knob, give it a picture of the goal, and finally open up the network itself.</p>
+
+<h2><span class="hn">01</span>A copy of the data copies its mistakes</h2>
+
+<p>To see why labels help, start with how a copying robot behaves. A <button type="button" class="gl" data-def="The program that decides the robot&#x27;s next moves from what it sees.">policy</button> trained by copying does what the data did, in the same proportions. If 20 of every 100 <button type="button" class="gl" data-def="A short burst of future moves written all at once. In π0.7 it is 50 moves, one second on its main robots.">chunks</button> recorded at this moment were slips, about 20 of every 100 chunks the robot writes here will be slips too. Move the slider, then switch the <button type="button" class="gl" data-def="A short note attached to an episode saying how it went, such as how long it took or whether there was a mistake.">labels</button> on.</p>
+
+<div class="wg" id="mix">
+  <div class="wg-h"><h3>What the robot writes at one moment</h3></div>
+  <div class="rng"><label for="mix-s">slips in the recordings</label><input type="range" id="mix-s" min="0" max="50" step="5" value="20"><output id="mix-sv">20%</output></div>
+  <div class="seg" role="group" aria-label="Training and request">
+    <button type="button" data-m="none" aria-pressed="true">No labels</button>
+    <button type="button" data-m="clean" aria-pressed="false">Labels, asking for no mistake</button>
+    <button type="button" data-m="fast" aria-pressed="false">Labels, asking for no mistake and speed</button>
+  </div>
+  <div class="bars">
+    <div class="bar"><span>fast and clean</span><div class="tr"><div class="fl" id="mix-a"></div></div><span class="pc" id="mix-ap"></span></div>
+    <div class="bar"><span>slow and clean</span><div class="tr"><div class="fl" id="mix-b"></div></div><span class="pc" id="mix-bp"></span></div>
+    <div class="bar slip"><span>slip, then regrasp</span><div class="tr"><div class="fl" id="mix-c"></div></div><span class="pc" id="mix-cp"></span></div>
+  </div>
+  <p class="wg-say" id="mix-say" aria-live="polite"></p>
+  <p class="wg-note">Toy numbers. The clean recordings are split 5 fast to 3 slow.</p>
+</div>
+
+<p>With labels the model still trains on every episode, slips included, because it needs to know what the moment after a slip looks like. The label only decides which kind it writes.</p>
+
+<p>Physical Intelligence tested this on laundry. The team kept the best 30%, 50%, 80% or all of their human demonstrations, and trained each set once with labels and once without. Without labels, more data barely helped, staying around 9 to 12 folds an hour. With labels, <button type="button" class="gl" data-def="Successful folds per hour. Being fast counts, not only being right.">throughput</button> rose from about 12 to about 23 as data was added, and the labelled model trained on everything beat the unlabelled one trained on only the cleanest 30%. The paper shows this only as a plot, so the numbers are rough.</p>
+
+<p>A label can only point at something the data contains. If every recorded fold took 40 seconds, asking for 30 means nothing to the model. So when it runs, π0.7 asks for each task's <button type="button" class="gl" data-def="Line up every recorded episode from fastest to slowest and take the one 15% of the way along. Fast, but a speed the data really contains.">15th-percentile</button> length, fast but real.</p>
+
+<details class="more"><summary>Check yourself <small>one question</small></summary><div class="in">
+<p><b>Why not just delete the failed episodes?</b></p>
+<p>Then the model never sees the moment right after a slip. When a slip happens anyway, it has no idea how to recover.</p>
+</div></details>
+
+<h2><span class="hn">02</span>What the prompt says now</h2>
+
+<p>Here is what the labels actually look like. π0.5 was only told the task and the <button type="button" class="gl" data-def="How the moves are written: as an angle for every joint, or as a position for the hand.">control mode</button>. π0.7 is told much more, and the labels sit right in the middle. Below is a full prompt in the paper's format, written for our own shirt task. Tap any line to see where it comes from.</p>
+
+<div class="wg" id="pr">
+  <div class="wg-h"><h3>One π0.7 prompt, for our shirt task</h3></div>
+  <div class="prompt" role="group" aria-label="Prompt lines">
+    <button type="button" data-k="cams" aria-pressed="false">&lt;three camera views, with a few seconds of memory&gt;</button>
+    <button type="button" data-k="goal" aria-pressed="false">&lt;goal pictures, if there are any&gt;</button>
+    <button type="button" data-k="task" aria-pressed="false">Task: fold the shirt.</button>
+    <button type="button" data-k="sub" aria-pressed="false">Subtask: grasp the two near corners.</button>
+    <button type="button" class="lab" data-k="speed" aria-pressed="true">Speed: 2000.</button>
+    <button type="button" class="lab" data-k="qual" aria-pressed="false">Quality: 5.</button>
+    <button type="button" class="lab" data-k="mis" aria-pressed="false">Mistake: false.</button>
+    <button type="button" data-k="mode" aria-pressed="false">Control mode: joint.</button>
+    <button type="button" data-k="joints" aria-pressed="false">&lt;joint angles&gt;</button>
+  </div>
+  <div class="pcard" id="pr-card" aria-live="polite"></div>
+</div>
+
+<p>Every label is either measured, like speed, or marked by a person, like quality, so no learned critic decides what counts as good. And the labels, the subtask and the goal pictures are each hidden on purpose in some training examples. That <button type="button" class="gl" data-def="Hiding the labels on purpose in some training examples, so the model also learns to act without them.">label dropout</button> is what makes the next trick possible, as section 03 shows.</p>
+
+<h2><span class="hn">03</span>Turning up the labels</h2>
+
+<p>Asking for quality 5 already helps. π0.7 can also turn that request up, a bit like a volume knob. To see how, you need one fact about the way it writes moves. It uses <button type="button" class="gl" data-def="A way to write moves. Start from random noise and nudge it, a few small steps at a time, until it looks like real moves.">flow matching</button>, which starts from noise and takes a few small steps toward clean moves. At each step it can ask itself twice, once with the labels and once without. The gap between the two answers is what the labels add, and <button type="button" class="gl" data-def="Ask the model twice, with and without the labels, then push the answer further in the direction the labels moved it.">classifier-free guidance</button> steps further along that gap.</p>
+
+<div class="wg" id="cfg">
+  <div class="wg-h"><h3>One clean-up step</h3><span class="rd" id="cfg-rd"></span></div>
+  <svg viewBox="0 0 520 300" class="wsvg" role="img" aria-label="Arrows for the answer without labels, the answer with labels, and the step taken, which goes past the labelled answer by beta times the gap">
+    <defs>
+      <marker id="mu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#928975"/></marker>
+      <marker id="mc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1B1712"/></marker>
+      <marker id="ms" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B23A2E"/></marker>
+      <pattern id="cf-dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#D3C9B4"/></pattern>
+    </defs>
+    <rect x="0" y="0" width="520" height="300" fill="url(#cf-dots)"/>
+    <g class="lg">
+      <line x1="20" y1="24" x2="44" y2="24" class="w-u"/><text x="52" y="29" class="lgt"><tspan class="sym">v</tspan><tspan class="sub" dy="4">u</tspan><tspan dy="-4">  answer without labels</tspan></text>
+      <line x1="20" y1="52" x2="44" y2="52" class="w-c"/><text x="52" y="58" class="lgt"><tspan class="sym">v</tspan><tspan class="sub" dy="4">c</tspan><tspan dy="-4">  answer with labels</tspan></text>
+      <line x1="20" y1="80" x2="44" y2="80" class="w-s"/><text x="52" y="86" class="lgt"><tspan class="sym">v</tspan>  the step taken</text>
+    </g>
+    <line id="cfg-gap" class="w-g" x1="278" y1="216" x2="370" y2="110"/>
+    <line id="cfg-u" class="w-u" x1="48" y1="262" x2="278" y2="216" marker-end="url(#mu)"/>
+    <line id="cfg-c" class="w-c" x1="48" y1="262" x2="318" y2="170" marker-end="url(#mc)"/>
+    <line id="cfg-s" class="w-s" x1="48" y1="262" x2="370" y2="110" marker-end="url(#ms)"/>
+    <circle cx="48" cy="262" r="4.5" fill="#1B1712"/>
+    <text x="40" y="288" class="lgt">noisy moves now</text>
+    <text id="cfg-ut" x="288" y="230" class="lbl2"><tspan class="sym">v</tspan><tspan class="sub" dy="4">u</tspan></text>
+    <text id="cfg-ct" x="328" y="176" class="lbl2"><tspan class="sym">v</tspan><tspan class="sub" dy="4">c</tspan></text>
+    <text id="cfg-st" x="358" y="100" class="lbl2 red" text-anchor="end"><tspan class="sym">v</tspan></text>
+  </svg>
+  <div class="rng"><label for="cfg-b">push, β</label><input type="range" id="cfg-b" min="0" max="3" step="0.1" value="1.3"><output id="cfg-bv">1.3</output></div>
+  <div class="seg" role="group" aria-label="Presets">
+    <button type="button" data-b="0" aria-pressed="false">β 0</button>
+    <button type="button" data-b="1.3" aria-pressed="true">β 1.3</button>
+    <button type="button" data-b="1.7" aria-pressed="false">β 1.7</button>
+    <button type="button" data-b="2.2" aria-pressed="false">β 2.2</button>
+  </div>
+  <div class="seg" role="group" aria-label="Training">
+    <button type="button" data-d="1" aria-pressed="true">Trained with label dropout</button>
+    <button type="button" data-d="0" aria-pressed="false">Never trained without labels</button>
+  </div>
+  <p class="wg-say" id="cfg-say" aria-live="polite"></p>
+</div>
+
+<p>In symbols the step is <i>v</i> = <i>v</i><sub>c</sub> + <i>β</i> (<i>v</i><sub>c</sub> &#8722; <i>v</i><sub>u</sub>), where <i>v</i><sub>c</sub> is the answer with labels and <i>v</i><sub>u</sub> the answer without. The paper uses <i>β</i> of 1.3, 1.7 or 2.2 on its dexterous tasks, but does not say which experiments had guidance on.</p>
+
+<details class="more"><summary>Check yourself <small>one question</small></summary><div class="in">
+<p><b>What do you get with β = 0?</b></p>
+<p>The answer with labels on its own. Guidance adds nothing, so the model does exactly what the labels alone ask.</p>
+</div></details>
+
+<h2><span class="hn">04</span>A picture of the goal</h2>
+
+<p>Words can say what to do, but not exactly how. &#8220;Open the fridge door&#8221; says nothing about how to hold the handle, while a picture of the scene a few seconds later shows it at once. So π0.7 can also be given <button type="button" class="gl" data-def="Pictures of what each camera should see once the current small step of the task is done. We call them goal pictures for short.">subgoal pictures</button>, one for each of up to three cameras, of what that camera should see when the current step is done.</p>
+
+<p>A separate <button type="button" class="gl" data-def="A model that predicts what the cameras will see in the future. Here it draws a picture of the goal.">world model</button> draws them. It is built on BAGEL, an open image model with 14 billion <button type="button" class="gl" data-def="The numbers inside a network that training adjusts. More parameters means a bigger model.">parameters</button>. With a picture of now and a picture of the goal, the policy's job shrinks to <button type="button" class="gl" data-def="Given where you are and where you want to be, work out the moves that get you there.">inverse dynamics</button>: which moves take me from this picture to that one.</p>
+
+<p>Drawing one set takes 1.25 seconds on four <button type="button" class="gl" data-def="A large NVIDIA graphics card built for data centres.">H100</button> GPUs, and the policy does not wait for it. It keeps acting on the newest set it has. A new set starts when the subtask changes, or 4 seconds after the last set was ready. Press play, then change the subtask.</p>
+
+<div class="wg" id="tl">
+  <div class="wg-h"><h3>Ten seconds of π0.7 at work</h3><span class="rd" id="tl-rd">0.0 s</span></div>
+  <svg viewBox="0 0 520 220" class="wsvg" id="tl-svg" role="img" aria-label="A timeline with three rows: when the world model is drawing, which picture set the policy is using, and the chunks the policy writes every half second"></svg>
+  <div class="seg">
+    <button type="button" class="wbtn" id="tl-play">Play</button>
+    <button type="button" class="wbtn" id="tl-sub">Change subtask</button>
+    <button type="button" class="wbtn" id="tl-reset">Start again</button>
+  </div>
+  <p class="wg-say" id="tl-say" aria-live="polite"></p>
+  <p class="wg-note">Each box is the 25 moves the robot plays from one chunk, played at 50 <button type="button" class="gl" data-def="Times per second. A 50 Hz robot gets a new command 50 times a second.">Hz</button>. The clock starts with the first picture set ready.</p>
+</div>
+
+<p>The pictures are optional. Only 25% of training examples include them, so π0.7 also works without any.</p>
+
+<h2><span class="hn">05</span>Under the hood</h2>
+
+<p>The cameras, the prompt with its labels, and the goal pictures all feed one network, and guidance runs it twice. It keeps π0.5's layout with larger parts, about 5 billion parameters in all.</p>
+
+<p>Tap any part of the diagram, or step through how it runs and how it learns.</p>
+
+<div class="wg" id="ar">
+  <div class="wg-h"><h3>Inside π0.7</h3><span class="rd" id="ar-rd"></span></div>
+  <div class="seg" id="ar-mode" role="group" aria-label="Mode">
+    <button type="button" data-m="run" aria-pressed="true">When it runs</button>
+    <button type="button" data-m="train" aria-pressed="false">When it learns</button>
+  </div>
+  <svg viewBox="0 0 560 464" class="wsvg arch" id="ar-svg" role="group" aria-label="π0.7's parts. Tap a part to read about it.">
+    <defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#544c40"/></marker>
+    <marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B23A2E"/></marker>
+    <pattern id="ar-dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".9" fill="#D3C9B4"/></pattern></defs>
+    <rect x="0" y="0" width="560" height="464" fill="url(#ar-dots)"/>
+    <text x="22" y="72" class="zone">INPUTS</text>
+    <text x="22" y="190" class="zone">THE NETWORK</text>
+    <text x="22" y="366" class="zone">OUTPUTS</text>
+    <line class="ar" x1="214" y1="54" x2="214" y2="80" marker-end="url(#ma)"/>
+    <line class="ar" x1="82" y1="128" x2="82" y2="144" marker-end="url(#ma)"/>
+    <line class="ar" x1="214" y1="128" x2="214" y2="144" marker-end="url(#ma)"/>
+    <line class="ar" x1="346" y1="128" x2="346" y2="144" marker-end="url(#ma)"/>
+    <line class="ar" x1="478" y1="128" x2="478" y2="144" marker-end="url(#ma)"/>
+    <rect class="bus" x="22" y="146" width="516" height="26" rx="4"/>
+    <text x="280" y="164" class="b2" text-anchor="middle">one long sequence of tokens</text>
+    <line class="ar" x1="172" y1="172" x2="172" y2="196" marker-end="url(#ma)"/>
+    <line class="rung" x1="322" y1="222" x2="370" y2="222"/><line class="rung" x1="322" y1="248" x2="370" y2="248"/><line class="rung" x1="322" y1="274" x2="370" y2="274"/><line class="rung" x1="322" y1="300" x2="370" y2="300"/><line class="rung" x1="322" y1="326" x2="370" y2="326"/>
+    <line class="tr-only bar-x" x1="346" y1="206" x2="346" y2="342"/>
+    <text class="tr-only stopt" x="346" y="362" text-anchor="middle">signal stops here</text>
+    <line class="ar" x1="454" y1="336" x2="454" y2="376" marker-end="url(#ma)"/>
+    <line class="ar tr-only" x1="172" y1="336" x2="172" y2="376" marker-end="url(#ma)"/>
+    <path class="loop run-only" d="M538 399 H552 V104 H542" marker-end="url(#mr)"/>
+    <text class="run-only b2" x="454" y="438" text-anchor="middle">plays 15 or 25 moves,</text>
+    <text class="run-only b2" x="454" y="454" text-anchor="middle">then asks again</text>
+    <g class="blk dash" data-k="wm" tabindex="0" role="button" aria-label="World model"><rect x="154" y="14" width="120" height="40" rx="4"/><text x="214.0" y="32.0" class="b1" text-anchor="middle">World model</text><text x="214.0" y="50.0" class="b2" text-anchor="middle">separate, 14B</text></g>
+    <g class="blk" data-k="cams" tabindex="0" role="button" aria-label="Cameras"><rect x="22" y="80" width="120" height="48" rx="4"/><text x="82.0" y="102.0" class="b1" text-anchor="middle">Cameras</text><text x="82.0" y="120.0" class="b2" text-anchor="middle">now and past</text></g>
+    <g class="blk dash" data-k="goal" tabindex="0" role="button" aria-label="Goal pictures"><rect x="154" y="80" width="120" height="48" rx="4"/><text x="214.0" y="102.0" class="b1" text-anchor="middle">Goal pictures</text><text x="214.0" y="120.0" class="b2" text-anchor="middle">optional</text></g>
+    <g class="blk" data-k="prompt" tabindex="0" role="button" aria-label="Prompt"><rect x="286" y="80" width="120" height="48" rx="4"/><text x="346.0" y="102.0" class="b1" text-anchor="middle">Prompt</text><text x="346.0" y="120.0" class="b2" text-anchor="middle">task and labels</text></g>
+    <g class="blk" data-k="joints" tabindex="0" role="button" aria-label="Joint angles"><rect x="418" y="80" width="120" height="48" rx="4"/><text x="478.0" y="102.0" class="b1" text-anchor="middle">Joint angles</text><text x="478.0" y="120.0" class="b2" text-anchor="middle">now and past</text></g>
+    <g class="blk big" data-k="vlm" tabindex="0" role="button" aria-label="Vision-language model"><rect x="22" y="196" width="300" height="140" rx="4"/><text x="172.0" y="264.0" class="b1" text-anchor="middle">Vision-language model</text><text x="172.0" y="282.0" class="b2" text-anchor="middle">Gemma 3, 4B</text></g>
+    <g class="blk big" data-k="expert" tabindex="0" role="button" aria-label="Action expert"><rect x="370" y="196" width="168" height="140" rx="4"/><text x="454.0" y="264.0" class="b1" text-anchor="middle">Action expert</text><text x="454.0" y="282.0" class="b2" text-anchor="middle">860M</text></g>
+    <g class="blk tr-only" data-k="fast" tabindex="0" role="button" aria-label="FAST tokens"><rect x="22" y="376" width="300" height="46" rx="4"/><text x="172.0" y="397.0" class="b1" text-anchor="middle">FAST tokens</text><text x="172.0" y="415.0" class="b2" text-anchor="middle">training only</text></g>
+    <g class="blk" data-k="chunk" tabindex="0" role="button" aria-label="50 moves"><rect x="370" y="376" width="168" height="46" rx="4"/><text x="454.0" y="397.0" class="b1" text-anchor="middle">50 moves</text><text x="454.0" y="415.0" class="b2" text-anchor="middle">one chunk</text></g>
+    <g class="blk hit" data-k="rungs" tabindex="0" role="button" aria-label="How the two networks connect"><rect x="322" y="206" width="48" height="130"/></g>
+  </svg>
+  <div class="seg">
+    <button type="button" class="wbtn" id="ar-back">Back</button>
+    <button type="button" class="wbtn" id="ar-next">Next step</button>
+    <button type="button" class="wbtn" id="ar-play">Play</button>
+  </div>
+  <div class="pcard" id="ar-card" aria-live="polite"></div>
+</div>
+
+<p>The action expert writes moves the way section 03 described, starting from noise. Drag through the five clean-up steps.</p>
+
+<div class="wg" id="dn">
+  <div class="wg-h"><h3>Writing one chunk</h3><span class="rd" id="dn-rd"></span></div>
+  <svg viewBox="0 0 520 210" class="wsvg" id="dn-svg" role="img" aria-label="One joint's 50 planned moves, going from random noise to a smooth path over five clean-up steps"></svg>
+  <div class="rng"><label for="dn-k">clean-up step</label><input type="range" id="dn-k" min="0" max="5" step="1" value="0"><output id="dn-kv">0 of 5</output></div>
+  <div class="seg"><button type="button" class="wbtn" id="dn-play">Play</button></div>
+  <p class="wg-say" id="dn-say" aria-live="polite"></p>
+  <p class="wg-note">A toy path for one joint. The real chunk moves every joint at once.</p>
+</div>
+
+
+<table class="tb">
+  <thead><tr><th></th><th class="nc">π0.5</th><th class="nc">π0.7</th></tr></thead>
+  <tbody>
+    <tr><td><button type="button" class="gl" data-def="A network trained on pictures and text, so it can read an image and a sentence together.">vision-language model</button></td><td>PaliGemma, 2B</td><td>Gemma 3, 4B</td></tr>
+    <tr><td><button type="button" class="gl" data-def="A smaller network next to the vision-language model whose only job is writing motor commands.">action expert</button></td><td>300M</td><td>860M</td></tr>
+    <tr><td>clean-up steps per chunk</td><td>10</td><td>5</td></tr>
+    <tr><td>past frames it sees</td><td>none</td><td>up to 6 per camera, 1 s apart</td></tr>
+    <tr><td>who writes the subtask</td><td>the model itself</td><td>a second model, or a person</td></tr>
+    <tr class="w"><td>guidance</td><td>not used</td><td>on the labels, β 1.3 to 2.2</td></tr>
+  </tbody>
+  <caption>The 4B backbone and the 860M expert both came from π0.6, the model Physical Intelligence released between π0.5 and π0.7.</caption>
+</table>
+
+<h2><span class="hn">06</span>What it shows</h2>
+
+<p>Physical Intelligence's results say the recipe works, with some conditions attached.</p>
+
+<div class="stats">
+  <div><b>80%</b><span>shirts folded on a two-armed robot that had never recorded laundry</span></div>
+  <div><b>80.6%</b><span>ten expert operators, new to that task on that robot</span></div>
+  <div><b>Over 90%</b><span>success on many of the tasks it was trained on</span></div>
+</div>
+
+<p>The first two numbers are from a pair of <button type="button" class="gl" data-def="An industrial robot arm made by Universal Robots. Here two of them work as a pair.">UR5e</button> arms. No laundry was ever recorded on them, though other tasks were, so only the pairing of task and robot was new. π0.7 also matched Physical Intelligence's own <button type="button" class="gl" data-def="Learning by trying. The robot acts, sees how well it did, and changes to do better next time.">reinforcement learning</button> <button type="button" class="gl" data-def="Models trained for a single task each.">specialists</button> on laundry, espresso and box building, and its training data includes their rollouts. On tasks and robot pairings it had not seen, success was around 60 to 80%.</p>
+
+<p>All of these results are the company's own, on its own robots. The weights are not public.</p>
+
+<h2><span class="hn">07</span>What we are taking from it</h2>
+
+<p>We cannot run π0.7, but the idea does not need π0.7. Our folding rollouts already log how long each one took and whether it folded, so speed and success labels cost us nothing. The base model has to be trained with those labels, and with label dropout, before guidance has anything to push with. That run is next on our list.</p>
+
+<p>We also want to try flattening crumpled cloth as its own subtask, with a picture of the flat shirt as the goal, so one model can recover before it folds. We have not tested either idea yet. If they work, the failures that once made our policy worse become some of the most useful data we have.</p>
+
+<h2><span class="hn">08</span>Questions</h2>
+
+<details class="more"><summary>Isn't &#8220;Quality: 5&#8221; just filtering?</summary><div class="in">
+<p>No. Filtering throws the other episodes away. Labelling keeps them, so the model still learns from them, and the label only picks which kind it writes.</p>
+</div></details>
+<details class="more"><summary>How is this different from RECAP?</summary><div class="in">
+<p><button type="button" class="gl" data-def="The method behind π*0.6. It marks each moment as better or worse than a learned guess expected, and trains on that mark.">RECAP</button>, in π*0.6, marked each moment as better or worse than a learned <button type="button" class="gl" data-def="A learned guess of how well things will go from this moment on.">value function</button> expected. π0.7's labels are measured or marked by people. The paper never compares the two head to head.</p>
+</div></details>
+<details class="more"><summary>Is guidance the same as best-of-N?</summary><div class="in">
+<p>Both spend extra computation while the robot runs. <button type="button" class="gl" data-def="Write several candidate chunks, score each one, keep the best.">Best-of-N</button> writes several chunks and keeps the one a scorer likes best, as in <a href="learning-to-fold-2.html">Learning to Fold, part 2</a>. Guidance improves a single chunk at every step and needs no scorer.</p>
+</div></details>
+<details class="more"><summary>Who writes the labels, and what does that cost?</summary><div class="in">
+<p>Speed comes from the episode's length, so it is free. People score quality and mark mistakes. The paper does not say how many hours that took.</p>
+</div></details>
+<details class="more"><summary>Can we run π0.7 ourselves?</summary><div class="in">
+<p>No. The weights are not released, and every result is on Physical Intelligence's own robots.</p>
+</div></details>
+
+      </div>
+    </div>
+
+    <section class="bp-src">
+      <h2>Sources</h2>
+      <ol>
+        <li><a href="https://arxiv.org/abs/2604.15483" target="_blank" rel="noopener">Physical Intelligence, <em>π0.7: a Steerable Generalist Robotic Foundation Model with Emergent Capabilities</em>, arXiv:2604.15483, April 2026</a></li>
+        <li><a href="https://pi.website/blog/pi07" target="_blank" rel="noopener">Physical Intelligence, <em>π0.7: a Steerable Model with Emergent Capabilities</em>, 16 April 2026</a></li>
+        <li><a href="https://arxiv.org/abs/2504.16054" target="_blank" rel="noopener">Physical Intelligence, <em>π0.5: a Vision-Language-Action Model with Open-World Generalization</em>, arXiv:2504.16054</a></li>
+        <li><a href="https://arxiv.org/abs/2511.14759" target="_blank" rel="noopener">Physical Intelligence, <em>π*0.6: a VLA That Learns From Experience</em>, arXiv:2511.14759</a></li>
+        <li><a href="https://github.com/Physical-Intelligence/openpi" target="_blank" rel="noopener">openpi on GitHub</a></li>
+        <li><a href="learning-to-fold-1.html">Learning to Fold</a></li>
+      </ol>
+    </section>
+  </article>
+</main>
+
+<footer class="footer">
+  <div class="footer-brand">
+    <img src="../assets/phi-mark-ink.svg" width="36" height="36" alt="Phi mark">
+    <div>
+      <b>Physical Hardware Intelligence</b>
+      <span>Student Interest Group &amp; Khoury Club · Northeastern University, Silicon Valley</span>
+    </div>
+  </div>
+  <div class="footer-links">
+    <a href="../index.html">Home</a>
+    <a href="../learn.html">Learn</a>
+    <a href="../industry.html">Industry</a>
+    <a href="https://github.com/physical-hardware-intelligence/phi" target="_blank" rel="noopener">GitHub</a>
+    <a href="https://www.linkedin.com/company/physical-hardware-intelligence/" target="_blank" rel="noopener">LinkedIn</a>
+  </div>
+  <p class="footer-fine">Open source · built by the club.</p>
+</footer>
+<script>
+(function(){
+  var nav=document.getElementById('nav'),t=false;
+  function f(){t=false;nav.classList.toggle('scrolled',window.scrollY>10);}
+  window.addEventListener('scroll',function(){if(!t){t=true;requestAnimationFrame(f);}},{passive:true});f();
+  var tg=document.getElementById('navToggle'),lk=document.getElementById('navLinks');
+  if(tg&&lk)tg.addEventListener('click',function(){
+    var o=lk.classList.toggle('open');tg.setAttribute('aria-expanded',o?'true':'false');});
+  document.addEventListener('click',function(e){
+    var g=e.target.closest?e.target.closest('.gl'):null;
+    if(!g)document.querySelectorAll('.gl').forEach(function(el){el.blur();});
+  });
+})();
+</script>
+<script>
+(function(){
+  var RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id){return document.getElementById(id);}
+  function press(group, el){group.querySelectorAll('button').forEach(function(b){b.setAttribute('aria-pressed', b===el?'true':'false');});}
+
+  /* definitions: click to pin, hover to peek */
+  var pop=document.createElement('div'); pop.className='glpop'; pop.id='glpop'; pop.setAttribute('role','tooltip');
+  var pt=document.createElement('b'), pd=document.createElement('span'); pop.appendChild(pt); pop.appendChild(pd);
+  document.body.appendChild(pop);
+  var cur=null, pinned=false, fine=window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches;
+  function place(){
+    if(!cur) return;
+    var r=cur.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight, vw=document.documentElement.clientWidth;
+    var cx=r.left+r.width/2, left=Math.max(12, Math.min(cx-w/2, vw-w-12)), top=r.top-h-10, up=true;
+    if(top<12){top=r.bottom+10; up=false;}
+    pop.style.left=left+'px'; pop.style.top=top+'px';
+    pop.style.setProperty('--ax', Math.max(14, Math.min(cx-left, w-14))+'px');
+    pop.classList.toggle('up',up); pop.classList.toggle('dn',!up);
+  }
+  function show(el,pin){
+    if(cur && cur!==el) cur.setAttribute('aria-expanded','false');
+    cur=el; pinned=pin; pt.textContent=el.textContent; pd.textContent=el.getAttribute('data-def');
+    el.setAttribute('aria-expanded','true'); el.setAttribute('aria-describedby','glpop');
+    place(); requestAnimationFrame(function(){pop.classList.add('on');});
+  }
+  function hide(){ if(!cur) return; cur.setAttribute('aria-expanded','false'); cur.removeAttribute('aria-describedby'); cur=null; pinned=false; pop.classList.remove('on'); }
+  document.querySelectorAll('.gl').forEach(function(el){
+    el.setAttribute('aria-expanded','false');
+    el.addEventListener('click',function(e){ e.stopPropagation(); if(cur===el && pinned) hide(); else show(el,true); });
+    if(fine){
+      el.addEventListener('mouseenter',function(){ if(!pinned) show(el,false); });
+      el.addEventListener('mouseleave',function(){ if(!pinned && cur===el) hide(); });
+    }
+  });
+  document.addEventListener('click',function(e){ if(cur && !pop.contains(e.target)) hide(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'){ var c=cur; hide(); if(c) c.focus(); } });
+  window.addEventListener('scroll',function(){ if(cur) place(); },{passive:true});
+  window.addEventListener('resize',function(){ if(cur) place(); });
+
+  /* 01 mix */
+  (function(){
+    var s=$('mix-s'), sv=$('mix-sv'), seg=document.querySelector('#mix .seg'), mode='none';
+    function draw(){
+      var k=+s.value, a=(100-k)*5/8, b=(100-k)*3/8, c=k, say;
+      if(k===0){ say=mode==='fast'?'With no slips to begin with, asking for speed leaves only the fast kind.':'No slips in the recordings, so none in what the robot writes.'; if(mode==='fast'){a=100;b=0;} }
+      else if(mode==='clean'){ var t=a+b; a=100*a/t; b=100*b/t; c=0;
+        say='The slips are still in training, but nobody asks for them, so almost nothing the robot writes here is a slip.'; }
+      else if(mode==='fast'){ a=100; b=0; c=0; say='Asking for speed as well leaves only the fast, clean kind.'; }
+      else { say='About '+k+' of every 100 chunks the robot writes here are slips, the same share as the recordings.'; }
+      sv.textContent=k+'%';
+      var ra=Math.round(a), rc=Math.round(c), rb=100-ra-rc;
+      [['mix-a',a,ra],['mix-b',b,rb],['mix-c',c,rc]].forEach(function(x){ $(x[0]).style.width=x[1]+'%'; $(x[0]+'p').textContent=x[2]+'%'; });
+      $('mix-say').textContent=say;
+    }
+    s.addEventListener('input',draw);
+    seg.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; mode=b.getAttribute('data-m'); press(seg,b); draw(); });
+    draw();
+  })();
+
+  /* 02 prompt */
+  (function(){
+    var C={
+      cams:['Camera pictures','Up to four cameras, plus up to six past frames from each, one second apart.','The robot\'s live cameras.','The paper does not say.'],
+      goal:['Goal pictures','Real frames from later in the same episode, or pictures drawn by the world model.','Drawn by the world model, or left out.','Most of the time. Only 25% of training examples have them.'],
+      task:['Task','The instruction the episode was recorded with.','The user\'s instruction.','The paper does not say.'],
+      sub:['Subtask','People split each episode into steps and name each one.','A second model, or a person coaching the robot.','In 30% of the examples that have goal pictures.'],
+      speed:['Speed','The episode\'s length in control steps, rounded to 500. On a 50 Hz robot, 2000 steps is 40 seconds.','The task\'s 15th-percentile length, which is fast but still a speed the data contains.','Hidden by itself in 5% of examples, and with the other labels in another 15%.'],
+      qual:['Quality','A person scores the episode from 1 to 5.','5.','Hidden by itself in 5% of examples, and with the other labels in another 15%.'],
+      mis:['Mistake','A person marks the stretches where something went wrong.','false.','Hidden by itself in 5% of examples, and with the other labels in another 15%.'],
+      mode:['Control mode','Whether the recorded moves are joint angles or hand positions.','Chosen for each task.','Never.'],
+      joints:['Joint angles','The robot\'s current joint angles. Past ones go in too, one token each.','The robot\'s live joint readings.','The paper does not say.']
+    };
+    var box=document.querySelector('#pr .prompt'), card=$('pr-card');
+    function render(k){
+      var c=C[k], h='<h4></h4><dl><dt>In training</dt><dd></dd><dt>When it runs</dt><dd></dd><dt>Left out</dt><dd></dd></dl>';
+      card.innerHTML=h; card.querySelector('h4').textContent=c[0];
+      var dd=card.querySelectorAll('dd'); dd[0].textContent=c[1]; dd[1].textContent=c[2]; dd[2].textContent=c[3];
+    }
+    box.addEventListener('click',function(e){
+      var b=e.target.closest('button'); if(!b) return; press(box,b);
+      if(RM){ render(b.getAttribute('data-k')); return; }
+      card.classList.add('swap'); setTimeout(function(){ render(b.getAttribute('data-k')); card.classList.remove('swap'); },160);
+    });
+    render('speed');
+  })();
+
+  /* 03 guidance */
+  (function(){
+    var O=[48,262], U=[230,-46], V=[270,-92], b=$('cfg-b'), bv=$('cfg-bv'), pre=document.querySelectorAll('#cfg .seg')[0], tr=document.querySelectorAll('#cfg .seg')[1], drop=true;
+    function L(id,x,y){ var l=$(id); l.setAttribute('x2',x); l.setAttribute('y2',y); }
+    function draw(){
+      var B=+b.value, sx, sy, say;
+      bv.textContent=B.toFixed(1);
+      pre.querySelectorAll('button').forEach(function(x){ x.setAttribute('aria-pressed', (+x.getAttribute('data-b')).toFixed(1)===B.toFixed(1)?'true':'false'); });
+      var ux=O[0]+U[0], uy=O[1]+U[1], cx=O[0]+V[0], cy=O[1]+V[1];
+      if(drop){ sx=cx+B*(V[0]-U[0]); sy=cy+B*(V[1]-U[1]); }
+      else { sx=cx; sy=cy; }
+      L('cfg-s',sx,sy); var g=$('cfg-gap'); g.setAttribute('x1',ux); g.setAttribute('y1',uy); g.setAttribute('x2',sx); g.setAttribute('y2',sy);
+      var st=$('cfg-st'); st.setAttribute('x',sx-14); st.setAttribute('y',sy-8);
+      ['cfg-u','cfg-ut','cfg-gap'].forEach(function(id){ $(id).style.opacity=drop?1:0; });
+      $('cfg-ct').style.opacity=(drop && B<0.3)||!drop?0:1;
+      b.disabled=!drop; pre.querySelectorAll('button').forEach(function(x){x.disabled=!drop;});
+      if(!drop){ say='There is no answer without labels to compare against, so there is no gap to step along. The robot gets the labelled answer and nothing more.'; $('cfg-rd').textContent='no guidance possible'; }
+      else if(B===0){ say='β = 0: the step is just the answer with labels.'; $('cfg-rd').textContent='labels only'; }
+      else { say='β = '+B.toFixed(1)+': the step goes past the labelled answer by '+B.toFixed(1)+' times the gap, so the labels count for more.'; $('cfg-rd').textContent=B.toFixed(1)+' times the gap'; }
+      $('cfg-say').textContent=say;
+    }
+    b.addEventListener('input',draw);
+    pre.addEventListener('click',function(e){ var x=e.target.closest('button'); if(!x||x.disabled) return; b.value=x.getAttribute('data-b'); draw(); });
+    tr.addEventListener('click',function(e){ var x=e.target.closest('button'); if(!x) return; drop=x.getAttribute('data-d')==='1'; press(tr,x); draw(); });
+    draw();
+  })();
+
+  /* 04 timeline */
+  (function(){
+    var svg=$('tl-svg'), NS='http://www.w3.org/2000/svg', T=10, X0=14, X1=506, DRAW=1.25, REF=4, CH=0.5;
+    var t=0, playing=false, last=null, draws=[], ready=[0], subs=[];
+    function X(s){ return X0+(X1-X0)*s/T; }
+    function el(n,a,txt){ var e=document.createElementNS(NS,n); for(var k in a) e.setAttribute(k,a[k]); if(txt!=null) e.textContent=txt; return e; }
+    function drawingAt(s){ for(var i=0;i<draws.length;i++){ if(s>=draws[i] && s<draws[i]+DRAW) return draws[i]; } return null; }
+    function step(s){
+      // finish any drawing that is done, then apply the 4 s rule from the newest ready set
+      draws.forEach(function(d){ if(s>=d+DRAW && ready.indexOf(d+DRAW)<0) ready.push(d+DRAW); });
+      ready.sort(function(a,b){return a-b;});
+      var lr=ready[ready.length-1], due=lr+REF;
+      if(drawingAt(s)===null && s>=due && draws.every(function(d){return d<lr;})){ draws.push(due); }
+    }
+    function render(){
+      while(svg.firstChild) svg.removeChild(svg.firstChild);
+      var lanes=[['World model, drawing goal pictures',24],['Goal pictures the robot is using',86],['π0.7, writing a chunk every 0.5 s',148]];
+      for(var g=0;g<=T;g++){ svg.appendChild(el('line',{x1:X(g),y1:30,x2:X(g),y2:186,stroke:'#D3C9B4','stroke-width':g%2?.5:1,'stroke-dasharray':g%2?'2 3':''})); }
+      lanes.forEach(function(l){ svg.appendChild(el('rect',{x:X0,y:l[1]+8,width:X1-X0,height:28,rx:3,fill:'rgba(236,231,220,.6)',stroke:'#D3C9B4'})); });
+      for(var s=0;s<=T;s+=2){ svg.appendChild(el('text',{x:X(s),y:208,'class':'w-t','text-anchor':s===0?'start':(s===T?'end':'middle')},s+(s===T?' s':''))); }
+      subs.forEach(function(q){ if(q>t) return; svg.appendChild(el('line',{x1:X(q),y1:28,x2:X(q),y2:186,stroke:'#B23A2E','stroke-width':1,'stroke-dasharray':'3 3'})); });
+      draws.forEach(function(d){ if(d>t) return; var e=Math.min(d+DRAW,t); svg.appendChild(el('rect',{x:X(d),y:32,width:Math.max(0,X(e)-X(d)),height:28,rx:3,fill:'#E4DDCD',stroke:'#1B1712','stroke-width':1}));
+        if(X(e)-X(d)>40) svg.appendChild(el('text',{x:X(d)+6,y:51,'class':'w-t'},'1.25 s')); });
+      var rs=ready.filter(function(r){return r<=t;});
+      rs.forEach(function(r,i){ var e=(i+1<rs.length)?rs[i+1]:t; if(e<=r) return;
+        svg.appendChild(el('rect',{x:X(r),y:94,width:X(e)-X(r),height:28,rx:3,fill:i%2?'rgba(84,76,64,.16)':'rgba(178,58,46,.16)',stroke:i%2?'#544c40':'#B23A2E','stroke-width':.8}));
+        if(X(e)-X(r)>46) svg.appendChild(el('text',{x:X(r)+6,y:113,'class':'w-t'},'set '+(i+1))); });
+      for(var c=0;c<t;c+=CH){ var e2=Math.min(c+CH,t); svg.appendChild(el('rect',{x:X(c)+1.5,y:157,width:Math.max(0,X(e2)-X(c)-3),height:26,rx:2,fill:(Math.round(c/CH)%2)?'#ECE7DC':'#E4DDCD',stroke:'#544c40','stroke-width':.8})); }
+      svg.appendChild(el('line',{x1:X(t),y1:28,x2:X(t),y2:188,stroke:'#B23A2E','stroke-width':2}));
+      svg.appendChild(el('circle',{cx:X(t),cy:28,r:3.5,fill:'#B23A2E'}));
+      // WHY: labels go last, with a paper-coloured halo, so the playhead never covers them
+      lanes.forEach(function(l){ svg.appendChild(el('text',{x:X0,y:l[1],'class':'lane',style:'paint-order:stroke;stroke:#E4DDCD;stroke-width:4px;stroke-linejoin:round'},l[0])); });
+      $('tl-rd').textContent=t.toFixed(1)+' s';
+      var n=rs.length, d=drawingAt(t), say='Acting on picture set '+n+'. ';
+      if(d!==null) say+='Set '+(n+1)+' is being drawn, ready in '+(d+DRAW-t).toFixed(1)+' s. The robot keeps moving meanwhile.';
+      else say+='Next drawing starts in '+Math.max(0,(rs[n-1]+REF-t)).toFixed(1)+' s, or sooner if the subtask changes.';
+      if(t>=T) say='Ten seconds, '+n+' picture sets, '+Math.round(T/CH)+' chunks, and the robot never stopped to wait.';
+      $('tl-say').textContent=say;
+      $('tl-sub').disabled=(d!==null)||t>=T;
+    }
+    function frame(ts){
+      if(!playing){ last=null; return; }
+      if(last!==null){ var dt=Math.min(0.05,(ts-last)/1000); t=Math.min(T,t+dt); step(t); }
+      last=ts; render();
+      if(t>=T){ playing=false; $('tl-play').textContent='Play'; return; }
+      requestAnimationFrame(frame);
+    }
+    $('tl-play').addEventListener('click',function(){
+      if(t>=T) reset();
+      playing=!playing; this.textContent=playing?'Pause':'Play'; if(playing) requestAnimationFrame(frame);
+    });
+    $('tl-sub').addEventListener('click',function(){ if(drawingAt(t)===null && t<T){ draws.push(t); subs.push(t); render(); } });
+    function reset(){ t=0; draws=[]; ready=[0]; subs=[]; last=null; render(); }
+    $('tl-reset').addEventListener('click',function(){ playing=false; $('tl-play').textContent='Play'; reset(); });
+    reset();
+  })();
+
+  /* 05 architecture */
+  (function(){
+    var svg=$('ar-svg'), card=$('ar-card'), mode='run', step=-1, timer=null;
+    var C={
+      wm:['World model','A separate model, built on BAGEL with 14 billion parameters. It draws the goal pictures. One set takes 1.25 s on four H100 GPUs, so it runs beside the policy, not inside it.'],
+      cams:['Cameras, now and past','Up to four cameras, each picture 448 by 448 pixels. A memory encoder squeezes up to six past frames per camera, one second apart, into as many tokens as a single frame.'],
+      goal:['Goal pictures','Optional. Up to three pictures, one per camera, of what that camera should see when the current step is done. Only 25% of training examples include them.'],
+      prompt:['Prompt','The task, the subtask, the labels (speed, quality, mistake) and the control mode, written as text.'],
+      joints:['Joint angles','The robot\'s joint angles now and a few moments back. Each one becomes a single token through one learned matrix, where π0.5 wrote them out as text.'],
+      vlm:['Vision-language model','Gemma 3, 4 billion parameters. It reads every picture token and every word together.'],
+      expert:['Action expert','A smaller network, 860 million parameters, whose only job is writing moves. It starts from 50 random moves and cleans them up in 5 steps, where π0.5 needed 10.'],
+      rungs:['How the two connect','The action expert reads the vision-language model at every layer, so each clean-up step can look at everything the big model understood.'],
+      fast:['FAST tokens, training only','During training the big model also predicts the same moves a second way, as a short code read one piece at a time like words. The action expert is blocked from seeing these tokens.'],
+      chunk:['One chunk of 50 moves','The output. The robot plays 15 or 25 of the 50, then asks for a new chunk with fresh pictures.']
+    };
+    var S={
+      run:[[['cams','goal','prompt','joints'],'Everything the robot knows right now goes in: pictures, past frames, the prompt and the joint angles.'],
+           [['vlm'],'The vision-language model reads all of it together.'],
+           [['expert','rungs'],'The action expert starts from 50 random moves and cleans them up in 5 steps, reading the big model at every layer.'],
+           [['chunk'],'Out come 50 moves. The robot plays 15 or 25, then asks again.']],
+      train:[[['cams','goal','prompt','joints'],'A recorded moment goes in, with the labels saying how that episode went. Some labels are hidden on purpose.'],
+             [['vlm','fast'],'The big model learns by predicting the recorded moves as FAST tokens.'],
+             [['expert','chunk'],'The action expert learns to clean noisy moves back into the recorded ones.'],
+             [['rungs'],'Its training signal stops at the red line, so it never disturbs the big model. The paper calls this knowledge insulation.']]
+    };
+    function show(k){ var c=C[k]; card.innerHTML='<h4></h4><p style="margin:0;color:var(--ink-2)"></p>'; card.querySelector('h4').textContent=c[0]; card.querySelector('p').textContent=c[1]; }
+    function hl(keys){ svg.querySelectorAll('.blk').forEach(function(b){ b.classList.toggle('on', keys.indexOf(b.getAttribute('data-k'))>=0 && b.getAttribute('data-k')!=='rungs'); });
+      svg.classList.toggle('hl-rungs', keys.indexOf('rungs')>=0); svg.classList.toggle('flow', keys.indexOf('rungs')>=0 && mode==='run'); }
+    function go(i){ var L=S[mode]; step=Math.max(0,Math.min(L.length-1,i)); hl(L[step][0]);
+      $('ar-rd').textContent='step '+(step+1)+' of '+L.length;
+      card.innerHTML='<p style="margin:0;color:var(--ink)"></p>'; card.querySelector('p').textContent=L[step][1]; }
+    function stop(){ if(timer){ clearInterval(timer); timer=null; $('ar-play').textContent='Play'; } }
+    svg.addEventListener('click',function(e){ var b=e.target.closest('.blk'); if(!b) return; stop(); var k=b.getAttribute('data-k'); hl([k]); $('ar-rd').textContent=''; step=-1; show(k); });
+    svg.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ var b=e.target.closest('.blk'); if(b){ e.preventDefault(); b.dispatchEvent(new MouseEvent('click',{bubbles:true})); } } });
+    $('ar-mode').addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; stop(); mode=b.getAttribute('data-m'); press($('ar-mode'),b);
+      svg.classList.toggle('train',mode==='train'); go(0); });
+    $('ar-next').addEventListener('click',function(){ stop(); go(step+1>=S[mode].length?0:step+1); });
+    $('ar-back').addEventListener('click',function(){ stop(); go(step-1); });
+    $('ar-play').addEventListener('click',function(){ if(timer){ stop(); return; } this.textContent='Pause'; go(0);
+      timer=setInterval(function(){ if(step+1>=S[mode].length){ stop(); return; } go(step+1); }, RM?3500:2600); });
+    hl([]); $('ar-rd').textContent=''; card.innerHTML='<p style="margin:0;color:var(--ink-2)">Tap a part, or press Play.</p>';
+  })();
+
+  /* 05 one chunk from noise */
+  (function(){
+    var svg=$('dn-svg'), NS='http://www.w3.org/2000/svg', N=50, X0=24, X1=500, Y0=30, Y1=170, k=$('dn-k'), timer=null;
+    var tgt=[], nz=[], seed=7;
+    function rnd(){ seed=(seed*16807)%2147483647; return seed/2147483647; }
+    for(var i=0;i<N;i++){ var u=i/(N-1); tgt.push(0.55*Math.sin(2.6*u+0.4)+0.25*Math.sin(6.1*u)); var a=rnd(), b=rnd(); nz.push(Math.max(-1.35,Math.min(1.35,0.8*Math.sqrt(-2*Math.log(a+1e-9))*Math.cos(6.2832*b)))); }
+    function X(i){ return X0+(X1-X0)*i/(N-1); }
+    function Y(v){ return (Y0+Y1)/2 - v*(Y1-Y0)/3.2; }
+    function el(n,a,t){ var e=document.createElementNS(NS,n); for(var q in a) e.setAttribute(q,a[q]); if(t!=null) e.textContent=t; return e; }
+    var played=el('rect',{x:X0-6,y:16,width:X(24)-X0+10,height:170,fill:'rgba(178,58,46,.08)'}); svg.appendChild(played);
+    svg.appendChild(el('line',{x1:X0,y1:186,x2:X1,y2:186,stroke:'#D3C9B4'}));
+    svg.appendChild(el('text',{x:X0,y:204,'class':'w-t'},'move 1'));
+    svg.appendChild(el('text',{x:X(24)-30,y:204,'class':'w-t',id:'dn-25'},'move 25'));
+    svg.appendChild(el('text',{x:X1-62,y:204,'class':'w-t'},'move 50'));
+    var lab=el('text',{x:X0,y:14,'class':'w-r',style:'font-size:15px'},'the robot plays these, then asks again'); svg.appendChild(lab);
+    var ln=el('path',{'class':'ln'}); svg.appendChild(ln);
+    var pts=[]; for(var j=0;j<N;j++){ var c=el('circle',{cx:X(j),cy:Y(nz[j]),r:3.2,'class':'pt'}); svg.appendChild(c); pts.push(c); }
+    function draw(){
+      var s=+k.value, f=s/5, d='';
+      for(var i=0;i<N;i++){ var v=f*tgt[i]+(1-f)*nz[i]; pts[i].setAttribute('cy',Y(v)); pts[i].classList.toggle('pl', s===5 && i<25); d+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1); }
+      ln.setAttribute('d',d);
+      var done=s===5; played.style.opacity=done?1:0; lab.style.opacity=done?1:0; $('dn-25').style.opacity=done?1:0;
+      $('dn-kv').textContent=s+' of 5'; $('dn-rd').textContent=done?'clean':(s===0?'pure noise':'step '+s);
+      $('dn-say').textContent= s===0?'Pure noise: 50 random moves for this joint.'
+        : (done?'Clean. The robot plays the first 25 moves, or 15 on some tasks, then writes a fresh chunk.'
+        : 'Step '+s+': every move shifts part of the way toward a smooth, sensible path.');
+    }
+    k.addEventListener('input',function(){ if(timer){ clearInterval(timer); timer=null; $('dn-play').textContent='Play'; } draw(); });
+    $('dn-play').addEventListener('click',function(){
+      if(timer){ clearInterval(timer); timer=null; this.textContent='Play'; return; }
+      var b=this; b.textContent='Pause'; k.value=0; draw();
+      timer=setInterval(function(){ if(+k.value>=5){ clearInterval(timer); timer=null; b.textContent='Play'; return; } k.value=+k.value+1; draw(); }, 900);
+    });
+    draw();
+  })();
+})();
+</script>
+</body>
+</html>
