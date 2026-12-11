@@ -19,12 +19,16 @@
 import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 
-const stage = document.getElementById("benchStage");
-if (stage) boot().catch(err => { console.warn("bench: staying on the stills", err); });
+// On the research page there is no hero bench: the stage is a fixed layer from
+// the start, and the robot follows whichever project you are reading.
+const PAGE = document.body.dataset.stage === "research" && matchMedia("(min-width:901px)").matches;
+const stage = document.getElementById("benchStage") || (PAGE ? document.createElement("div") : null);
+const noStage = () => document.documentElement.classList.remove("has-stage");
+if (stage) boot().catch(err => { noStage(); console.warn("bench: staying on the stills", err); });
 
 async function boot() {
   const probe = document.createElement("canvas");
-  if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) return;
+  if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { noStage(); return; }
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const capDog = document.getElementById("cap-go2"), capArm = document.getElementById("cap-so101");
@@ -218,6 +222,71 @@ async function boot() {
   rig.add(towel);
   shapeTowel();
 
+  /* ---------- Squint's task: a red cube, a bin ----------
+     One arm picks the cube, drops it in the bin, takes it out again and
+     sets it down somewhere new. Scripted here, as the towel is. */
+  const CUBE = 0.035, BIN = { x: 0.15, y: SEP + 0.13, w: 0.11, h: 0.05, t: 0.004 };
+  const cubeMat = new THREE.MeshStandardMaterial({ color: 0xb23a2e, roughness: 0.55, emissive: 0x000000 });
+  const binMat = new THREE.MeshStandardMaterial({ color: 0x8f877b, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x000000 });
+  const cube = new THREE.Mesh(new THREE.BoxGeometry(CUBE, CUBE, CUBE), cubeMat);
+  const bin = new THREE.Group(), binParts = [];
+  for (const [w, d, h, x, y, z] of [
+    [BIN.w, BIN.w, BIN.t, 0, 0, BIN.t / 2],
+    [BIN.t, BIN.w, BIN.h, -BIN.w / 2, 0, BIN.h / 2], [BIN.t, BIN.w, BIN.h, BIN.w / 2, 0, BIN.h / 2],
+    [BIN.w, BIN.t, BIN.h, 0, -BIN.w / 2, BIN.h / 2], [BIN.w, BIN.t, BIN.h, 0, BIN.w / 2, BIN.h / 2]]) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, d, h), binMat);
+    m.position.set(x, y, z); bin.add(m); binParts.push(m);
+  }
+  bin.position.set(BIN.x, BIN.y, 0);
+  [cube, ...binParts].forEach(m => { m.castShadow = m.receiveShadow = true; m.visible = false; });
+  rig.add(cube, bin);
+  const SPOTS = [[0.21, SEP - 0.09], [0.25, SEP - 0.01], [0.19, SEP - 0.14], [0.23, SEP - 0.06]];
+  const CB = { pos: new THREE.Vector3(SPOTS[0][0], SPOTS[0][1], CUBE / 2), vz: 0, held: false, spot: 0,
+               steps: null, k: 0, u: 0, from: new THREE.Vector3(), waitUntil: 0 };
+  cube.position.copy(CB.pos);
+  const inBin = (p) => Math.abs(p.x - BIN.x) < BIN.w / 2 && Math.abs(p.y - BIN.y) < BIN.w / 2;
+  const restZ = (p) => (inBin(p) ? BIN.t : 0) + CUBE / 2;
+  const tcpAt = (p, dz = 0) => new THREE.Vector3(p.x, p.y, p.z + 0.004 + dz);
+  function cubePlan() {
+    const from = CB.pos.clone(), fromBin = inBin(from);
+    let to;
+    if (fromBin) { CB.spot = (CB.spot + 1) % SPOTS.length; to = new THREE.Vector3(SPOTS[CB.spot][0], SPOTS[CB.spot][1], CUBE / 2); }
+    else to = new THREE.Vector3(BIN.x, BIN.y, BIN.h + 0.03);          // let go just above the rim
+    const up = 0.13;
+    return [
+      { dur: 1.2, to: tcpAt(from, 0.08), jaw: JAW.open, arc: 0.02 },
+      { dur: 0.8, to: tcpAt(from) },
+      { dur: 0.4, jaw: 0.3, grip: true },
+      { dur: 0.7, to: tcpAt(new THREE.Vector3(from.x, from.y, up)) },
+      { dur: 1.3, to: tcpAt(new THREE.Vector3(to.x, to.y, up)), arc: 0.02 },
+      { dur: 0.6, to: tcpAt(to) },
+      { dur: 0.35, jaw: JAW.open, release: true },
+      { dur: 0.6, to: tcpAt(to, 0.08) },
+      { dur: 1.0, to: new THREE.Vector3(0.17, SEP - 0.04, 0.15), jaw: JAW.rest },
+      { dur: fromBin ? 1.4 : 0.9 },
+    ];
+  }
+  function runCube(dt, t) {
+    const a = arms[0];
+    if (!CB.held && CB.pos.z > restZ(CB.pos) + 1e-4) {             // let go: it drops
+      CB.vz -= 9.8 * dt; CB.pos.z = Math.max(restZ(CB.pos), CB.pos.z + CB.vz * dt);
+      if (CB.pos.z <= restZ(CB.pos)) CB.vz = 0;
+    }
+    if (a.dragging) { if (CB.held) { CB.held = false; CB.vz = 0; } CB.steps = null; CB.waitUntil = t + 1.6; }
+    else if (!reduce && t >= CB.waitUntil) {
+      if (!CB.steps) { CB.steps = cubePlan(); CB.k = 0; CB.u = 0; CB.from.copy(a.goal); }
+      const st = CB.steps[CB.k];
+      CB.u = Math.min(1, CB.u + dt / st.dur);
+      if (st.to) { a.goal.lerpVectors(CB.from, st.to, ease(CB.u)); if (st.arc) a.goal.z += st.arc * Math.sin(Math.PI * CB.u); }
+      if (st.jaw != null) a.jawGoal = st.jaw;
+      if (st.grip && CB.u > 0.6) CB.held = true;
+      if (st.release && CB.u > 0.2) CB.held = false;
+      if (CB.u >= 1) { CB.k++; CB.u = 0; if (CB.k >= CB.steps.length) CB.steps = null; else CB.from.copy(a.goal); }
+    }
+    if (CB.held) { a.hand.localToWorld(v1.copy(a.tip)); rig.worldToLocal(v1); CB.pos.set(v1.x, v1.y, v1.z - 0.004); }
+    cube.position.copy(CB.pos);
+  }
+
   // where each gripper takes hold: the far corners, just inside the hem
   const lift = new THREE.Vector3();
   const grasp = (i, th, out) => clothAt(TOWEL.L / 2 - 0.006, arms[i].side * TOWEL.W / 2 * 0.86, th, out).add(lift.set(0, 0, 0.004));
@@ -245,6 +314,25 @@ async function boot() {
       const want = TOWEL.th > Math.PI / 2 ? Math.PI : 0, sg = Math.sign(want - TOWEL.th) || 1;
       TOWEL.om += sg * 9 * dt; TOWEL.th += TOWEL.om * dt;
       if ((want - TOWEL.th) * sg <= 0) { TOWEL.th = want; TOWEL.om = 0; TOWEL.falling = false; }
+    }
+    if (SV.view !== "squint" && (CB.held || CB.steps)) {   // left mid-task: set the cube down where it is
+      CB.held = false; CB.steps = null; CB.pos.z = restZ(CB.pos); CB.vz = 0; cube.position.copy(CB.pos);
+    }
+    if (SV.view === "squint") {
+      if (!job.paused) interrupt();
+      job.resumeAt = t + 0.8;
+      runCube(dt, t);
+      return;
+    }
+    if (SV.view === "solo") {
+      if (!job.paused) interrupt();
+      job.resumeAt = t + 0.8;                   // the fold picks up again once both arms are back
+      const a = arms[0];
+      if (!a.dragging && !reduce) {
+        v2.set(0.19 + 0.035 * Math.sin(t * 0.42), SEP - 0.05 + 0.06 * Math.sin(t * 0.27), 0.17 + 0.035 * Math.sin(t * 0.61));
+        a.goal.lerp(v2, Math.min(1, dt * 1.5)); a.jawGoal = 0.35 + 0.3 * Math.sin(t * 0.9);
+      }
+      return;
     }
     if (reduce || arms.some(a => a.dragging)) return;
     if (job.paused) { if (t < job.resumeAt || TOWEL.falling) return; job.paused = false; job.steps = null; }
@@ -525,7 +613,12 @@ async function boot() {
   const navEl = document.getElementById("nav");
   const PROJECT = { so101: "folding", go2: "go2" }, ROBOT = { folding: "so101", go2: "go2" };
   const SV = { mode: "home", id: null, from: null, to: null, t: 1, homeY: 0, pushed: false, prevMode: null,
-               cur: null, fade: { go2: 1, so101: 1 } };
+               cur: null, view: "all", fade: { go2: 1, a: 1, b: 1, towel: 1, cube: 0 } };
+  // who is in the picture: everyone, the folding pair, one arm, or the dog
+  const VIEWS = { all: { go2: 1, a: 1, b: 1, towel: 1, cube: 0 }, pair: { go2: 0, a: 1, b: 1, towel: 1, cube: 0 },
+                  solo: { go2: 0, a: 1, b: 0, towel: 0, cube: 0 }, squint: { go2: 0, a: 1, b: 0, towel: 0, cube: 1 },
+                  go2: { go2: 1, a: 0, b: 0, towel: 0, cube: 0 } };
+  const VIEW_OF = { folding: "pair", go2: "go2", squint: "squint", studio: "solo", "robo-mimic": "solo" };
   const newShot = () => ({ fullW: 1, fullH: 1, offX: 0, offY: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() });
   // the home view, described over the whole window: same picture, bigger canvas
   function homeOverWindow() {
@@ -535,31 +628,35 @@ async function boot() {
     return s;
   }
   const wideStudy = () => innerWidth > 900;
-  function studyShot(id) {
+  const studyShot = (id) => shotFor(VIEW_OF[id] || "all");
+  function shotFor(view) {
     const vw = innerWidth, vh = innerHeight, navH = navEl ? navEl.offsetHeight : 64;
     let A;
     if (wideStudy()) {
-      const col = studyEl.querySelector(".study-col").getBoundingClientRect();
+      const colEl = PAGE ? document.querySelector(".rs-toc") : studyEl.querySelector(".study-col");
+      const col = colEl.getBoundingClientRect();
       A = { x0: Math.min(col.right + 24, vw * 0.62), x1: vw - 16, y0: navH, y1: vh };
     } else A = { x0: 0, x1: vw, y0: navH, y1: navH + vh * 0.38 };
     const s = newShot();
     s.fullW = vw; s.fullH = vh; s.offX = vw / 2 - (A.x0 + A.x1) / 2; s.offY = vh / 2 - (A.y0 + A.y1) / 2;
     const fw = (A.x1 - A.x0) / vw, fh = (A.y1 - A.y0) / vh;
     const pts = [];
-    let L;
-    if (ROBOT[id] === "so101") {
+    if (view === "pair" || view === "all")
       for (const x of [-0.08, 0.32]) for (const y of [-SEP - 0.05, SEP + 0.05]) for (const z of [0, 0.3])
         pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
-      L = rig.localToWorld(new THREE.Vector3(0.12, 0, 0.1));
-    } else {
-      // the dog stays where it is; frame a body-length box round it, any heading
+    if (view === "squint")                     // one arm, the cube and the bin
+      for (const x of [-0.08, 0.3]) for (const y of [SEP - 0.18, SEP + 0.2]) for (const z of [0, 0.3])
+        pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
+    if (view === "solo")                       // one arm, room for its reach
+      for (const x of [-0.08, 0.3]) for (const y of [SEP - 0.16, SEP + 0.08]) for (const z of [0, 0.34])
+        pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
+    if (view === "go2" || view === "all")      // the dog stays put; a body-length box round it, any heading
       for (const dx of [-0.36, 0.36]) for (const dy of [-0.36, 0.36]) for (const z of [0, 0.44]) pts.push(toWorld(D.x + dx, D.y + dy, z));
-      L = toWorld(D.x, D.y, 0.2);
-    }
+    const L = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     camera.aspect = vw / vh; camera.clearViewOffset(); camera.updateProjectionMatrix();
     const dir = new THREE.Vector3(VIEW.x, VIEW.y * 1.7, VIEW.z).normalize(), q = new THREE.Vector3();
     let d = 0.5;
-    for (; d < 6; d += 0.02) {
+    for (; d < 14; d += 0.02) {
       camera.position.copy(L).addScaledVector(dir, d); camera.lookAt(L); camera.updateMatrixWorld();
       if (pts.every(p => { q.copy(p).project(camera); return Math.abs(q.x) < fw * 0.84 && Math.abs(q.y) < fh * 0.8; })) break;
     }
@@ -585,7 +682,7 @@ async function boot() {
   function fitWindow() {
     renderer.setSize(innerWidth, innerHeight, false);
     canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px";
-    if (SV.mode === "study") { SV.to = studyShot(SV.id); if (SV.t >= 1) applyShot(SV.to, SV.to, 1); }
+    if (SV.mode === "study" || SV.mode === "page") { SV.to = shotFor(SV.view); if (SV.t >= 1) applyShot(SV.to, SV.to, 1); }
   }
   function liftStage(on) {                     // the canvas leaves the hero, or comes home
     if (on) { canvas.classList.add("is-fixed"); document.body.insertBefore(canvas, document.body.firstChild); fitWindow(); }
@@ -638,7 +735,7 @@ async function boot() {
   async function openStudy(id, fromHistory, instant) {
     if (SV.mode !== "home") return;
     const content = projectNode(id);
-    SV.homeY = scrollY; SV.id = id; SV.mode = "study";
+    SV.homeY = scrollY; SV.id = id; SV.mode = "study"; SV.view = VIEW_OF[id] || "all";
     const from = homeOverWindow();
     stage.classList.add("is-away");
     liftStage(true); applyShot(from, from, 0);                      // not one pixel moves
@@ -661,7 +758,7 @@ async function boot() {
   }
   async function closeStudy() {
     if (SV.mode !== "study") return;
-    SV.mode = "closing";
+    SV.mode = "closing"; SV.view = "all";
     const from = snap();
     studyEl.classList.remove("on");
     await wait(reduce ? 0 : 220);
@@ -680,7 +777,8 @@ async function boot() {
     if (SV.pushed) { SV.pushed = false; history.back(); }
     else { history.replaceState(null, "", location.pathname + location.search); closeStudy(); }
   }
-  document.getElementById("studyBack").addEventListener("click", leave);
+  const backBtn = document.getElementById("studyBack");
+  if (backBtn) backBtn.addEventListener("click", leave);
   addEventListener("keydown", (e) => { if (e.key === "Escape" && SV.mode === "study") leave(); });
   addEventListener("popstate", () => {
     const id = location.hash.slice(1);
@@ -697,12 +795,13 @@ async function boot() {
   });
 
   // the robot you did not choose steps out of the picture
-  const LOOKS = { go2: { mats: go2.mats, meshes: go2.meshes },
-                  so101: { mats: [...armL.mats, ...armR.mats, towel.material], meshes: [...armL.meshes, ...armR.meshes, towel] } };
+  const LOOKS = { go2: { mats: go2.mats, meshes: go2.meshes }, a: { mats: armL.mats, meshes: armL.meshes },
+                  b: { mats: armR.mats, meshes: armR.meshes }, towel: { mats: [towel.material], meshes: [towel] },
+                  cube: { mats: [cubeMat, binMat], meshes: [cube, ...binParts] } };
   function fadeRobots(dt) {
-    const keep = SV.mode === "study" ? ROBOT[SV.id] : null;
-    for (const k of ["go2", "so101"]) {
-      const want = !keep || keep === k ? 1 : 0, f = SV.fade[k];
+    const W = VIEWS[SV.view];
+    for (const k of ["go2", "a", "b", "towel", "cube"]) {
+      const want = W[k], f = SV.fade[k];
       if (f === want) continue;
       const nf = reduce ? want : f + (want - f) * Math.min(1, dt * 5);
       SV.fade[k] = Math.abs(want - nf) < 0.003 ? want : nf;
@@ -712,6 +811,12 @@ async function boot() {
     }
   }
 
+  if (PAGE) {
+    SV.mode = "page"; D.mode = "stay"; D.goal = null;
+    D.x = 0.02; D.y = -0.36; D.yaw = 0.75; D.legs.forEach((l, k) => l.P.copy(nominalWorld(k)));   // nearer the table here
+    rig.position.set(RIG.x, RIG.y, 0); rig.rotation.z = RIG.yaw;
+    scene.updateMatrixWorld(true);
+  }
   layout();
   new ResizeObserver(layout).observe(stage);
 
@@ -741,7 +846,8 @@ async function boot() {
     // on the towel, a gripper holding it still wins: that is what you meant to grab
     let best = h ? { what: "so101" } : null, bd = Math.max(slop, h ? 16 : 0);
     if (!bd) return best;
-    if (SV.fade.so101 > 0.5) arms.forEach(a => {
+    arms.forEach(a => {
+      if (SV.fade[a.i ? "b" : "a"] < 0.5) return;
       const pts = [2, 3, 4, 5].map(n => screen(a.r.nodes[n].group.getWorldPosition(v1)));
       pts.push(screen(a.hand.localToWorld(v1.copy(a.tip))));
       for (let k = 0; k < pts.length - 1; k++) { const d = segDist(px, pts[k], pts[k + 1]); if (d < bd) { bd = d; best = { what: "so101", arm: a.i }; } }
@@ -907,6 +1013,21 @@ async function boot() {
   arms.forEach((a, i) => { home(i, a.goal); a.target.copy(a.goal); });
   renderer.render(scene, camera);
   stage.classList.add("is-live");
+  if (PAGE) {
+    liftStage(true);
+    SV.to = shotFor("all"); applyShot(SV.to, SV.to, 1);
+    const setView = (v) => {
+      if (v === SV.view) return;
+      SV.view = v; SV.from = snap(); SV.to = shotFor(v); SV.t = reduce ? 1 : 0;
+      if (SV.t >= 1) applyShot(SV.to, SV.to, 1);
+      if (v === "go2") sayHello();
+      start();
+    };
+    const seen = new IntersectionObserver((es) => es.forEach(e => {
+      if (e.isIntersecting) setView(VIEW_OF[e.target.id] || "all");
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    document.querySelectorAll("main > section, main > .rs-wrap").forEach(el => seen.observe(el));
+  }
   start();
   { const id = location.hash.slice(1); if (ROBOT[id]) openStudy(id, true, true); }
 
