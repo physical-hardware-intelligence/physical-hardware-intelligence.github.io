@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Research · Phi</title>
 <meta name="description" content="Four projects on our SO-101 arms: sim-to-real RL with Squint, two-arm laundry folding, Phi Studio and robo_mimic. What works, what doesn't yet, and the code.">
-<meta name="theme-color" content="#ECE7DC">
+<meta name="theme-color" content="#F3F0E9">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Research — Physical Hardware Intelligence">
 <meta property="og:description" content="Four projects on our SO-101 arms: what works, what doesn't yet, and the code.">
@@ -202,6 +202,7 @@
       <li><a href="#folding"><span class="n">02</span><span class="t">Two-arm laundry folding</span><span class="st live">Folds on our rig</span></a></li>
       <li><a href="#studio"><span class="n">03</span><span class="t">Phi Studio</span><span class="st live">On the real arms</span></a></li>
       <li><a href="#robo-mimic"><span class="n">04</span><span class="t">robo_mimic</span><span class="st live">On the real arm</span></a></li>
+      <li><a href="#go2"><span class="n">05</span><span class="t">Go2 + DimOS</span><span class="st">Starting 11 Dec</span></a></li>
     </ol>
     <p class="rs-date">Updated 17 Oct 2026</p>
   </div>
@@ -447,6 +448,30 @@
     <div class="pj-foot reveal">
       <div class="pj-links">
         <a href="https://github.com/physical-hardware-intelligence/robo_mimic" target="_blank" rel="noopener">Code<span aria-hidden="true">↗</span></a>
+      </div>
+      <p class="pj-people"><b>Yashvardhan Gupta</b></p>
+    </div>
+  </section>
+
+  <section class="pj" id="go2">
+    <div class="pj-head reveal">
+      <span class="pj-n">05 · Legged robots</span>
+      <span class="st">Starting 11 Dec</span>
+    </div>
+    <h2 class="reveal">Go2 + DimOS</h2>
+    <p class="pj-dek reveal">Mapping, navigation and an agent on our Unitree Go2 Air, through Dimensional&rsquo;s DimOS.</p>
+
+    <div class="pj-body">
+      <div class="pj-text reveal">
+        <p>On the Air we command the body, not the legs: velocity, body pose and Unitree&rsquo;s own gaits, over Wi&#8209;Fi. Joint-level control is EDU-only, so the walking is Unitree&rsquo;s and everything above it is ours.</p>
+        <p>On our GPU box the software side already runs. Dimensional&rsquo;s sample recording replays into a map of 147,452 points with two loop closures and no errors, and in simulation the agent gets 20 tools, from <code>move_to</code> to <code>begin_exploration</code>.</p>
+        <p>The dog arrived on 2 December. Its first session under our control is on 11 December.</p>
+      </div>
+    </div>
+
+    <div class="pj-foot reveal">
+      <div class="pj-links">
+        <a href="https://docs.dimensional.org/platforms/quadruped/go2/setup/" target="_blank" rel="noopener">DimOS docs<span aria-hidden="true">↗</span></a>
       </div>
       <p class="pj-people"><b>Yashvardhan Gupta</b></p>
     </div>

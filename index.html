@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Phi</title>
 <meta name="description" content="Physical Hardware Intelligence (Φ) is Northeastern Silicon Valley's hands-on robotics and embodied-AI group. We build real robots and run real learning policies on them. A building club, not a talking club.">
-<meta name="theme-color" content="#ECE7DC">
+<meta name="theme-color" content="#F3F0E9">
 
 <!-- Open Graph -->
 <meta property="og:type" content="website">
@@ -70,81 +70,73 @@
         We build robots<br>that <span class="grad">learn</span>.
       </h1>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="#join">Join</a>
-        <a class="btn btn-ghost" href="https://github.com/physical-hardware-intelligence/phi" target="_blank" rel="noopener">View the code</a>
+        <a class="btn btn-primary" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Join</a>
       </div>
     </div>
 
-    <canvas id="armCanvas" role="img" aria-label="Interactive SO-ARM101 robot arm — drag to move it, tap a joint to learn what it does"></canvas>
-    <p class="arm-readout" id="armReadout" aria-live="polite"><span class="ar-hint">Drag to move the arm &middot; tap a joint to learn what it does</span></p>
+    <div class="bench" id="bench">
+      <div class="bench-stage" id="benchStage">
+        <!-- what you see if WebGL is off; the live scene draws over it -->
+        <div class="bench-still" aria-hidden="true">
+          <img src="assets/robots/still-go2.webp" width="578" height="483" alt="" decoding="async" fetchpriority="high">
+          <img src="assets/robots/still-so101.webp" width="527" height="515" alt="" decoding="async">
+        </div>
+        <a class="cap" id="cap-go2" href="research.html#go2"><b>Unitree Go2 Air</b><span>Here since 2 December</span></a>
+        <a class="cap" id="cap-so101" href="research.html#folding"><b>SO-101</b><span>Four of them, two teleop pairs</span></a>
+      </div>
 
-    <a href="#loop" class="scroll-hint" aria-label="Scroll down"><span class="arrow" aria-hidden="true">↓</span> Scroll for more</a>
+      <div class="bench-cmds" id="dogCmds" role="group" aria-label="Tell the dog">
+        <span class="bc-label">Tell the dog</span>
+        <button type="button" data-cmd="explore" aria-pressed="true">Explore</button>
+        <button type="button" data-cmd="sit" aria-pressed="false">Sit</button>
+        <button type="button" data-cmd="stay" aria-pressed="false">Stay</button>
+      </div>
+      <p class="bench-note" id="benchNote">Click the floor and the dog walks there. Drag the arm by its gripper. Tap either one to see what we do with it.</p>
+    </div>
+
+    <a href="#podcast" class="scroll-hint" aria-label="Scroll down"><span class="arrow" aria-hidden="true">↓</span> Scroll for more</a>
   </section>
 
-  <!-- ░░ 01 · HOW IT LEARNS ░░ -->
-  <section class="section loop" id="loop">
+
+
+
+  <!-- ░░ 02 · PODCAST ░░ -->
+  <section class="section pods" id="podcast">
     <div class="sec-head reveal">
-      <span class="sec-idx">01</span><span class="sec-label">HOW IT LEARNS</span>
+      <span class="sec-idx">02</span><span class="sec-label">THE PODCAST</span>
     </div>
-    <h2 class="loop-h2 reveal">Show it. Record it. Train it. Repeat.</h2>
+    <p class="pods-lede reveal">We sit down with the people building this field and ask the questions we actually have.</p>
 
-    <div class="loop-ring reveal" id="loopRing">
-      <svg viewBox="0 0 360 360" role="img" aria-label="The teleoperate, record, train, evaluate, deploy learning cycle">
-        <circle class="ring-track" cx="180" cy="180" r="115"/>
-        <circle class="ring-progress" cx="180" cy="180" r="115" transform="rotate(-90 180 180)"/>
-        <g class="lnodes">
-          <g class="lnode" data-i="0" tabindex="0" role="button" aria-label="Teleoperate"><circle cx="180" cy="65" r="19"/><text x="180" y="65">1</text><text class="lbl" x="180" y="30">Teleop</text></g>
-          <g class="lnode" data-i="1" tabindex="0" role="button" aria-label="Record"><circle cx="289" cy="145" r="19"/><text x="289" y="145">2</text><text class="lbl lbl-start" x="323" y="134">Record</text></g>
-          <g class="lnode" data-i="2" tabindex="0" role="button" aria-label="Train"><circle cx="248" cy="273" r="19"/><text x="248" y="273">3</text><text class="lbl lbl-start" x="268" y="301">Train</text></g>
-          <g class="lnode" data-i="3" tabindex="0" role="button" aria-label="Evaluate"><circle cx="112" cy="273" r="19"/><text x="112" y="273">4</text><text class="lbl lbl-end" x="92" y="301">Eval</text></g>
-          <g class="lnode" data-i="4" tabindex="0" role="button" aria-label="Deploy"><circle cx="71" cy="145" r="19"/><text x="71" y="145">5</text><text class="lbl lbl-end" x="37" y="134">Deploy</text></g>
-        </g>
-      </svg>
-      <div class="ring-center" aria-live="polite">
-        <span class="rc-idx" id="rcIdx">01 / 05</span>
-        <h3 id="rcTitle">Teleoperate</h3>
-        <p id="rcBody">Drive the follower by moving the leader arm by hand.</p>
-      </div>
-    </div>
+    <ol class="pod-grid reveal">
+      <li>
+        <a class="pod" href="https://www.youtube.com/watch?v=9tf0UlU-U_8" target="_blank" rel="noopener">
+          <span class="pod-thumb"><img src="assets/podcast/9tf0UlU-U_8.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
+          <span class="pod-meta"><span>Fireside</span><time datetime="2026-12-05">5 Dec 2026</time></span>
+          <span class="pod-title">One Robot Kit, Five Robots</span>
+          <span class="pod-guest">Linyan Fu &amp; Apheth D&rsquo;Almeida &middot; Lucen Robotics</span>
+        </a>
+      </li>
+      <li>
+        <a class="pod" href="https://www.youtube.com/watch?v=XYJRIjiS3e4" target="_blank" rel="noopener">
+          <span class="pod-thumb"><img src="assets/podcast/XYJRIjiS3e4.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
+          <span class="pod-meta"><span>Ep 2</span><time datetime="2026-10-26">26 Oct 2026</time></span>
+          <span class="pod-title">Building an Open-Source Humanoid</span>
+          <span class="pod-guest">Yip Jia Qi &middot; Menlo Research</span>
+        </a>
+      </li>
+      <li>
+        <a class="pod" href="https://www.youtube.com/watch?v=WwYgWjzday0" target="_blank" rel="noopener">
+          <span class="pod-thumb"><img src="assets/podcast/WwYgWjzday0.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
+          <span class="pod-meta"><span>Ep 1</span><time datetime="2026-09-28">28 Sep 2026</time></span>
+          <span class="pod-title">Robot Learning from Human Video</span>
+          <span class="pod-guest">Chethan Bhateja &middot; Dyna Robotics</span>
+        </a>
+      </li>
+    </ol>
 
-    <div class="zoo reveal">
-      <span class="zoo-label">POLICY ZOO</span>
-      <div class="zoo-chips">
-        <span>ACT</span><span>Diffusion Policy</span><span>SmolVLA</span><span>π₀</span><span class="muted">GR00T · soon</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ░░ 02 · THE STACK / REPO ░░ -->
-  <section class="section stack" id="stack">
-    <div class="sec-head reveal">
-      <span class="sec-idx">02</span><span class="sec-label">THE STACK · ONE OPEN REPO</span>
-    </div>
-    <div class="stack-grid">
-      <div class="repo-card reveal">
-        <div class="repo-top">
-          <span class="repo-path">github.com/physical-hardware-intelligence/<b>phi</b></span>
-          <span class="repo-badge">Apache-2.0</span>
-        </div>
-        <h2>Everything we build, in one place.</h2>
-        <div class="pipeline">
-          <span>Hardware</span><i>→</i><span>Data</span><i>→</i><span>Training</span><i>→</i><span>Evaluation</span><i>→</i><span>Deployment</span>
-        </div>
-        <a class="btn btn-primary" href="https://github.com/physical-hardware-intelligence/phi" target="_blank" rel="noopener">Open the repo <span aria-hidden="true">↗</span></a>
-      </div>
-
-      <div class="ladder reveal">
-        <span class="ladder-label">THE MEMBER LADDER</span>
-        <ul>
-          <li data-lvl="L0"><b>Onboard</b><span>Run a pretrained policy in replay.</span></li>
-          <li data-lvl="L1"><b>Operator</b><span>Calibrate, teleoperate, record a dataset.</span></li>
-          <li data-lvl="L2"><b>Trainer</b><span>Train ACT on your data and evaluate it.</span></li>
-          <li data-lvl="L3"><b>Contributor</b><span>Add a task or config; close a good-first-issue.</span></li>
-          <li data-lvl="L4"><b>Researcher</b><span>Run a new policy / edge / RL experiment and write it up.</span></li>
-          <li data-lvl="L5"><b>Maintainer</b><span>Own a module, review pull requests.</span></li>
-        </ul>
-      </div>
-    </div>
+    <a class="pod-all reveal" href="https://www.youtube.com/@physicalhardwareintelligence" target="_blank" rel="noopener">
+      Every episode on YouTube<span class="ext" aria-hidden="true">&#8599;</span>
+    </a>
   </section>
 
   <!-- ░░ 03 · JOIN ░░ -->
@@ -243,5 +235,7 @@
 
 <script src="schedule.js"></script>
 <script src="main.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module" src="bench3d.js"></script>
 </body>
 </html>
