@@ -463,9 +463,18 @@ async function boot() {
   const look = new THREE.Vector3(0.06, 0.27, 0.12);
   const VIEW = new THREE.Vector3(2.2, 0.62, 1.36);              // front-right, low: you stand at the robots' level
   function layout() {
+    if (SV.mode !== "home") { fitWindow(); return; }
+    homeShot();
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false);
     canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    camera.aspect = w / h; camera.clearViewOffset();
+    camera.position.copy(HOME.pos); camera.lookAt(HOME.look);
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+  function homeShot() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
     camera.aspect = w / h;
     camera.clearViewOffset();
     // narrow screens: the table moves in beside the dog, and the camera steps back a little
@@ -501,102 +510,208 @@ async function boot() {
       camera.matrixWorld.extractBasis(right, up, v3);
       look.addScaledVector(right, (x0 + x1) / 2 * half * camera.aspect).addScaledVector(up, (y0 + y1) / 2 * half);
     }
-    CAM.n.pos.copy(look).addScaledVector(VIEW, back); CAM.n.look.copy(look);
+    HOME.pos.copy(look).addScaledVector(VIEW, back); HOME.look.copy(look);
     key.position.set(look.x + 0.9, 2.7, look.z + 0.7);
     key.target.position.copy(look);
-    focusShot();
-    applyCam();
   }
 
-  /* ---------- the project panel: the camera walks up to the arms ---------- */
-  // Two shots: the bench as a whole (n), and the arms framed in whatever part of
-  // the stage the panel leaves free (f). The view slides between them.
-  const CAM = { n: { pos: new THREE.Vector3(), look: new THREE.Vector3() },
-                f: { pos: new THREE.Vector3(), look: new THREE.Vector3(), ox: 0, oy: 0 }, p: 0, goal: 0 };
-  const sheet = document.getElementById("sheet"), frameEl = document.getElementById("sheetFrame");
+  /* ---------- a robot's project: the page changes, the robot stays ----------
+     As on chris.vg: the stage leaves the hero for a fixed layer behind the
+     whole window without a single pixel moving. Then the camera glides so the
+     robot you chose sits to the right of its project's text, and the other
+     robot steps out of the picture. Back reverses it exactly. */
+  const HOME = { pos: new THREE.Vector3(), look: new THREE.Vector3() };
+  const studyEl = document.getElementById("study"), studyBody = document.getElementById("studyBody");
   const navEl = document.getElementById("nav");
-  const side = () => !matchMedia("(max-width:860px)").matches;          // panel on the right, or from the bottom
-  function freeArea() {
-    const w = stage.clientWidth, h = stage.clientHeight;
-    if (!sheet) return { x0: 0, x1: w, y0: 0, y1: h };
-    if (side()) {
-      const left = stage.getBoundingClientRect().left;
-      return { x0: 0, x1: clamp(innerWidth - sheet.offsetWidth - left, w * 0.3, w), y0: 0, y1: h };
-    }
-    const top = (navEl ? navEl.offsetHeight : 56);                        // where the stage will sit once scrolled
-    return { x0: 0, x1: w, y0: 0, y1: clamp(innerHeight - sheet.offsetHeight - top, h * 0.4, h) };
+  const PROJECT = { so101: "folding", go2: "go2" }, ROBOT = { folding: "so101", go2: "go2" };
+  const SV = { mode: "home", id: null, from: null, to: null, t: 1, homeY: 0, pushed: false, prevMode: null,
+               cur: null, fade: { go2: 1, so101: 1 } };
+  const newShot = () => ({ fullW: 1, fullH: 1, offX: 0, offY: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() });
+  // the home view, described over the whole window: same picture, bigger canvas
+  function homeOverWindow() {
+    const r = stage.getBoundingClientRect(), s = newShot();
+    s.fullW = r.width; s.fullH = r.height; s.offX = -r.left; s.offY = -r.top;
+    s.pos.copy(HOME.pos); s.look.copy(HOME.look);
+    return s;
   }
-  function focusShot() {
-    const w = stage.clientWidth, h = stage.clientHeight, A = freeArea();
-    const fw = (A.x1 - A.x0) / w, fh = (A.y1 - A.y0) / h;
-    CAM.f.ox = w / 2 - (A.x0 + A.x1) / 2; CAM.f.oy = h / 2 - (A.y0 + A.y1) / 2;
-    const L = rig.localToWorld(new THREE.Vector3(0.12, 0, 0.1)), dir = new THREE.Vector3(VIEW.x, VIEW.y * 1.7, VIEW.z).normalize();
+  const wideStudy = () => innerWidth > 900;
+  function studyShot(id) {
+    const vw = innerWidth, vh = innerHeight, navH = navEl ? navEl.offsetHeight : 64;
+    let A;
+    if (wideStudy()) {
+      const col = studyEl.querySelector(".study-col").getBoundingClientRect();
+      A = { x0: Math.min(col.right + 24, vw * 0.62), x1: vw - 16, y0: navH, y1: vh };
+    } else A = { x0: 0, x1: vw, y0: navH, y1: navH + vh * 0.38 };
+    const s = newShot();
+    s.fullW = vw; s.fullH = vh; s.offX = vw / 2 - (A.x0 + A.x1) / 2; s.offY = vh / 2 - (A.y0 + A.y1) / 2;
+    const fw = (A.x1 - A.x0) / vw, fh = (A.y1 - A.y0) / vh;
     const pts = [];
-    for (const x of [-0.08, 0.32]) for (const y of [-SEP - 0.05, SEP + 0.05]) for (const z of [0, 0.3])
-      pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
-    const q = new THREE.Vector3();
-    let d = 0.6;
-    for (; d < 5; d += 0.02) {
-      camera.position.copy(L).addScaledVector(dir, d); camera.lookAt(L); camera.updateMatrixWorld();
-      if (pts.every(p => { q.copy(p).project(camera); return Math.abs(q.x) < fw * 0.8 && Math.abs(q.y) < fh * 0.66; })) break;
+    let L;
+    if (ROBOT[id] === "so101") {
+      for (const x of [-0.08, 0.32]) for (const y of [-SEP - 0.05, SEP + 0.05]) for (const z of [0, 0.3])
+        pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
+      L = rig.localToWorld(new THREE.Vector3(0.12, 0, 0.1));
+    } else {
+      // the dog stays where it is; frame a body-length box round it, any heading
+      for (const dx of [-0.36, 0.36]) for (const dy of [-0.36, 0.36]) for (const z of [0, 0.44]) pts.push(toWorld(D.x + dx, D.y + dy, z));
+      L = toWorld(D.x, D.y, 0.2);
     }
-    CAM.f.pos.copy(L).addScaledVector(dir, d); CAM.f.look.copy(L);
+    camera.aspect = vw / vh; camera.clearViewOffset(); camera.updateProjectionMatrix();
+    const dir = new THREE.Vector3(VIEW.x, VIEW.y * 1.7, VIEW.z).normalize(), q = new THREE.Vector3();
+    let d = 0.5;
+    for (; d < 6; d += 0.02) {
+      camera.position.copy(L).addScaledVector(dir, d); camera.lookAt(L); camera.updateMatrixWorld();
+      if (pts.every(p => { q.copy(p).project(camera); return Math.abs(q.x) < fw * 0.84 && Math.abs(q.y) < fh * 0.8; })) break;
+    }
+    s.pos.copy(L).addScaledVector(dir, d); s.look.copy(L);
+    return s;
   }
-  const lookNow = new THREE.Vector3();
-  function applyCam() {
-    const t = CAM.p, e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // ease in and out
-    camera.position.lerpVectors(CAM.n.pos, CAM.f.pos, e);
-    lookNow.lerpVectors(CAM.n.look, CAM.f.look, e);
-    camera.lookAt(lookNow);
-    const w = stage.clientWidth, h = stage.clientHeight;
-    if (e > 0.0005) camera.setViewOffset(w, h, CAM.f.ox * e, CAM.f.oy * e, w, h); else camera.clearViewOffset();
+  const lk = new THREE.Vector3(), mix = (a, b, e) => a + (b - a) * e;
+  function applyShot(a, b, e) {
+    const c = SV.cur || (SV.cur = newShot());
+    c.fullW = mix(a.fullW, b.fullW, e); c.fullH = mix(a.fullH, b.fullH, e);
+    c.offX = mix(a.offX, b.offX, e); c.offY = mix(a.offY, b.offY, e);
+    c.pos.lerpVectors(a.pos, b.pos, e); c.look.lerpVectors(a.look, b.look, e);
+    camera.aspect = c.fullW / c.fullH;
+    camera.position.copy(c.pos); camera.lookAt(lk.copy(c.look));
+    camera.setViewOffset(c.fullW, c.fullH, c.offX, c.offY, innerWidth, innerHeight);
     camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   }
+  const snap = () => {
+    const c = SV.cur, s = newShot();
+    Object.assign(s, { fullW: c.fullW, fullH: c.fullH, offX: c.offX, offY: c.offY });
+    s.pos.copy(c.pos); s.look.copy(c.look); return s;
+  };
+  function fitWindow() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    canvas.style.width = innerWidth + "px"; canvas.style.height = innerHeight + "px";
+    if (SV.mode === "study") { SV.to = studyShot(SV.id); if (SV.t >= 1) applyShot(SV.to, SV.to, 1); }
+  }
+  function liftStage(on) {                     // the canvas leaves the hero, or comes home
+    if (on) { canvas.classList.add("is-fixed"); document.body.insertBefore(canvas, document.body.firstChild); fitWindow(); }
+    else { stage.insertBefore(canvas, stage.querySelector(".cap")); canvas.classList.remove("is-fixed"); layout(); }
+  }
+  const io3 = (t) => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 
-  let opened = false, pushed = false, lockTimer = 0;
-  function warm() { if (frameEl && !frameEl.src) frameEl.src = "research.html?embed=folding"; }
-  if (frameEl) frameEl.addEventListener("load", () => sheet.classList.add("is-ready"));
-  function openProject(fromHistory) {
-    if (!sheet || opened) return;
-    opened = true; warm();
-    // bring the bench into place: centred beside the panel, or just under the nav above it
-    const r = stage.getBoundingClientRect(), navH = navEl ? navEl.offsetHeight : 56;
-    const y = side() ? scrollY + r.top + r.height / 2 - (innerHeight + navH) / 2 : scrollY + r.top - navH;
-    if (Math.abs(y - scrollY) > 4) window.scrollTo({ top: Math.max(0, y), behavior: reduce ? "instant" : "smooth" });
-    clearTimeout(lockTimer);
-    lockTimer = setTimeout(() => { if (opened) document.documentElement.classList.add("sheet-lock"); }, reduce ? 0 : 650);
-    focusShot(); CAM.goal = 1;
-    sheet.classList.add("is-open"); sheet.setAttribute("aria-hidden", "false");
-    stage.classList.add("is-focus");
-    if (!fromHistory) { history.pushState({ project: "folding" }, "", "#folding"); pushed = true; }
-    setTimeout(() => { const b = document.getElementById("sheetClose"); b && b.focus({ preventScroll: true }); }, 400);
+  // the project's own section from the research page, styled by its own rules
+  let research = null;
+  function warm() {
+    if (!research) research = fetch("research.html").then(r => r.text()).then(html => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      const css = doc.querySelector("style");
+      if (css) { const st = document.createElement("style"); st.textContent = scoped(css.textContent, ".study-body"); document.head.appendChild(st); }
+      return doc;
+    }).catch(() => { research = null; return null; });
+    return research;
+  }
+  function scoped(text, scope) {
+    const tmp = document.createElement("style"); tmp.media = "not all"; tmp.textContent = text;
+    document.head.appendChild(tmp);
+    const walk = (rules) => Array.from(rules).map(r => {
+      if (r.selectorText != null) {
+        if (/^\s*(html|body|:root)\b/.test(r.selectorText)) return "";
+        return r.selectorText.split(",").map(x => scope + " " + x.trim()).join(",") + "{" + r.style.cssText + "}";
+      }
+      if (r.conditionText != null && r.cssRules) return "@media " + r.conditionText + "{" + walk(r.cssRules) + "}";
+      return r.cssText;
+    }).join("\n");
+    const out = walk(tmp.sheet.cssRules); tmp.remove(); return out;
+  }
+  async function projectNode(id) {
+    const doc = await warm(); const sec = doc && doc.getElementById(id);
+    if (!sec) return null;
+    const n = document.importNode(sec, true);
+    n.classList.remove("reveal"); n.querySelectorAll(".reveal").forEach(e => e.classList.remove("reveal"));
+    n.querySelectorAll('a[href^="#"]').forEach(a => a.setAttribute("href", "research.html" + a.getAttribute("href")));
+    const vids = n.querySelectorAll("video[data-autoplay]");
+    if (vids.length && !reduce) {
+      const vo = new IntersectionObserver(es => es.forEach(e => {
+        const v = e.target;
+        if (e.isIntersecting) { v.preload = "auto"; const pr = v.play(); if (pr && pr.catch) pr.catch(() => { v.controls = true; }); }
+        else v.pause();
+      }), { threshold: 0.35 });
+      vids.forEach(v => vo.observe(v));
+    } else vids.forEach(v => { v.controls = true; });
+    return n;
+  }
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  async function openStudy(id, fromHistory, instant) {
+    if (SV.mode !== "home") return;
+    const content = projectNode(id);
+    SV.homeY = scrollY; SV.id = id; SV.mode = "study";
+    const from = homeOverWindow();
+    stage.classList.add("is-away");
+    liftStage(true); applyShot(from, from, 0);                      // not one pixel moves
+    studyEl.hidden = false;                                    // so the text column can be measured
+    document.documentElement.classList.add("to-study");
+    if (!fromHistory) { history.pushState({ study: id }, "", "#" + id); SV.pushed = true; }
+    if (ROBOT[id] === "go2") { SV.prevMode = D.mode; setMode("stay", true); D.goal = null; sayHello(); }
+    SV.from = from; SV.to = studyShot(id); SV.t = instant || reduce ? 1 : 0;
+    if (SV.t >= 1) applyShot(SV.to, SV.to, 1);
+    start();
+    const node = await content;
+    if (SV.mode !== "study" || SV.id !== id) return;
+    await wait(instant ? 0 : 260);
+    if (!node) { location.href = "research.html#" + id; return; }
+    studyBody.replaceChildren(node);
+    document.documentElement.classList.add("is-study");
+    window.scrollTo({ top: 0, behavior: "instant" });
+    requestAnimationFrame(() => studyEl.classList.add("on"));
+    const back = document.getElementById("studyBack"); if (back) back.focus({ preventScroll: true });
+  }
+  async function closeStudy() {
+    if (SV.mode !== "study") return;
+    SV.mode = "closing";
+    const from = snap();
+    studyEl.classList.remove("on");
+    await wait(reduce ? 0 : 220);
+    studyEl.hidden = true; studyBody.replaceChildren();
+    document.documentElement.classList.remove("is-study");    // home is back in the flow, still faded
+    window.scrollTo({ top: SV.homeY, behavior: "instant" });
+    homeShot();
+    SV.from = from; SV.to = homeOverWindow(); SV.t = reduce ? 1 : 0;
+    document.documentElement.classList.remove("to-study");
+    if (SV.prevMode) { setMode(SV.prevMode, true); SV.prevMode = null; }
+    if (SV.t >= 1) settleHome();
     start();
   }
-  function closeProject(fromHistory) {
-    if (!opened) return;
-    opened = false; CAM.goal = 0; clearTimeout(lockTimer);
-    sheet.classList.remove("is-open"); sheet.setAttribute("aria-hidden", "true");
-    stage.classList.remove("is-focus");
-    document.documentElement.classList.remove("sheet-lock");
-    if (!fromHistory) {
-      if (pushed) { pushed = false; history.back(); }
-      else history.replaceState(null, "", location.pathname + location.search);
-    }
-    start();
+  function settleHome() { SV.mode = "home"; SV.id = null; liftStage(false); stage.classList.remove("is-away"); }
+  function leave() {
+    if (SV.pushed) { SV.pushed = false; history.back(); }
+    else { history.replaceState(null, "", location.pathname + location.search); closeStudy(); }
   }
-  if (sheet) {
-    document.getElementById("sheetClose").addEventListener("click", () => closeProject());
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && opened) closeProject(); });
-    addEventListener("message", (e) => { if (e.origin === location.origin && e.data === "phi:close") closeProject(); });
-    addEventListener("popstate", () => { if (location.hash === "#folding") openProject(true); else { pushed = false; closeProject(true); } });
-    if (capArm) {
-      capArm.addEventListener("pointerenter", warm);
-      capArm.addEventListener("click", (e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-        e.preventDefault(); openProject();
-      });
+  document.getElementById("studyBack").addEventListener("click", leave);
+  addEventListener("keydown", (e) => { if (e.key === "Escape" && SV.mode === "study") leave(); });
+  addEventListener("popstate", () => {
+    const id = location.hash.slice(1);
+    if (ROBOT[id]) openStudy(id, true); else { SV.pushed = false; closeStudy(); }
+  });
+  addEventListener("resize", () => { if (SV.mode !== "home") fitWindow(); });
+  [[capArm, "so101"], [capDog, "go2"]].forEach(([el, r]) => {
+    if (!el) return;
+    el.addEventListener("pointerenter", warm);
+    el.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+      e.preventDefault(); openStudy(PROJECT[r]);
+    });
+  });
+
+  // the robot you did not choose steps out of the picture
+  const LOOKS = { go2: { mats: go2.mats, meshes: go2.meshes },
+                  so101: { mats: [...armL.mats, ...armR.mats, towel.material], meshes: [...armL.meshes, ...armR.meshes, towel] } };
+  function fadeRobots(dt) {
+    const keep = SV.mode === "study" ? ROBOT[SV.id] : null;
+    for (const k of ["go2", "so101"]) {
+      const want = !keep || keep === k ? 1 : 0, f = SV.fade[k];
+      if (f === want) continue;
+      const nf = reduce ? want : f + (want - f) * Math.min(1, dt * 5);
+      SV.fade[k] = Math.abs(want - nf) < 0.003 ? want : nf;
+      const a = SV.fade[k];
+      LOOKS[k].mats.forEach(m => { m.transparent = a < 1; m.opacity = a; m.depthWrite = a > 0.5; m.needsUpdate = true; });
+      LOOKS[k].meshes.forEach(m => { m.visible = a > 0.01; m.castShadow = a > 0.4; });
     }
   }
+
   layout();
   new ResizeObserver(layout).observe(stage);
 
@@ -611,27 +726,36 @@ async function boot() {
     ndc.set((px.x / r.width) * 2 - 1, -(px.y / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   };
-  const screen = (wp) => { const p = v4.copy(wp).project(camera); return { x: (p.x * 0.5 + 0.5) * stage.clientWidth, y: (-p.y * 0.5 + 0.5) * stage.clientHeight }; };
+  const screen = (wp) => { const p = v4.copy(wp).project(camera); return { x: (p.x * 0.5 + 0.5) * canvas.clientWidth, y: (-p.y * 0.5 + 0.5) * canvas.clientHeight }; };
   const segDist = (p, a, b) => {
     const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
     const s = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1);
     return Math.hypot(p.x - a.x - s * dx, p.y - a.y - s * dy);
   };
-  const ALL = [...armL.meshes, ...armR.meshes, towel, ...go2.meshes];
+  const ALL = [...armL.meshes, ...armR.meshes, towel, ...go2.meshes], dogBox = new THREE.Box3();
   // what is under the pointer: the mesh itself, or, for a thin arm under a
   // fingertip, anything within a few pixels of its links
   function hitWhat(slop) {
-    const h = ray.intersectObjects(ALL, false)[0];
+    const h = ray.intersectObjects(ALL.filter(m => m.visible), false)[0];
     if (h && h.object !== towel) return { what: h.object.userData.robot, arm: h.object.userData.arm };
     // on the towel, a gripper holding it still wins: that is what you meant to grab
     let best = h ? { what: "so101" } : null, bd = Math.max(slop, h ? 16 : 0);
     if (!bd) return best;
-    arms.forEach(a => {
+    if (SV.fade.so101 > 0.5) arms.forEach(a => {
       const pts = [2, 3, 4, 5].map(n => screen(a.r.nodes[n].group.getWorldPosition(v1)));
       pts.push(screen(a.hand.localToWorld(v1.copy(a.tip))));
       for (let k = 0; k < pts.length - 1; k++) { const d = segDist(px, pts[k], pts[k + 1]); if (d < bd) { bd = d; best = { what: "so101", arm: a.i }; } }
     });
-    if (!best && slop) { const d = screen(D.base.group.getWorldPosition(v1)); if (Math.hypot(px.x - d.x, px.y - d.y) < slop * 2) best = { what: "go2" }; }
+    // the dog: anywhere inside its outline on screen, plus a margin, counts
+    if (!best && slop && SV.fade.go2 > 0.5) {
+      dogBox.setFromObject(go2.root);
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (const x of [dogBox.min.x, dogBox.max.x]) for (const y of [dogBox.min.y, dogBox.max.y]) for (const z of [dogBox.min.z, dogBox.max.z]) {
+        const q = screen(v1.set(x, y, z)); x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y);
+      }
+      const m = slop * 0.5, ix = (x1 - x0) * 0.12, iy = (y1 - y0) * 0.1;   // the box is loose at the corners: trim, then pad
+      if (px.x > x0 + ix - m && px.x < x1 - ix + m && px.y > y0 + iy - m && px.y < y1 + m) best = { what: "go2" };
+    }
     return best;
   }
   const floorPoint = () => {
@@ -680,7 +804,7 @@ async function boot() {
       if (press.moved && e.cancelable && e.pointerType !== "mouse") e.preventDefault();
     } else if (e.pointerType === "mouse") {
       const h = hitWhat(8); setHover(h ? h.what : null);
-      if (h && h.what === "so101") warm();
+      if (h && SV.mode === "home") warm();
     }
   }, { passive: false });
 
@@ -688,7 +812,7 @@ async function boot() {
     at(e);
     const h = hitWhat(e.pointerType === "mouse" ? 8 : 20);
     press = { x: e.clientX, y: e.clientY, what: h ? h.what : "floor", arm: h ? h.arm : null, moved: false };
-    if (press.what === "so101") warm();
+    if (press.what !== "floor" && SV.mode === "home") warm();
     if (press.arm != null) {
       const a = arms[press.arm];
       a.hand.localToWorld(v1.copy(a.tip));
@@ -704,9 +828,9 @@ async function boot() {
   canvas.addEventListener("pointerup", (e) => {
     if (!press) return;
     if (!press.moved) {
-      if (press.what === "go2") sayHello();
-      else if (press.what === "so101") { if (sheet) openProject(); else if (capArm) location.href = capArm.href; }
-      else if (press.what === "floor") { at(e); sendDog(floorPoint()); }
+      if (SV.mode === "home" && (press.what === "go2" || press.what === "so101")) openStudy(PROJECT[press.what]);
+      else if (press.what === "go2") sayHello();
+      else if (press.what === "floor" && SV.fade.go2 > 0.5) { at(e); sendDog(floorPoint()); }
     }
     letGo();
     if (e.pointerType === "mouse") { at(e); const h = hitWhat(8); setHover(h ? h.what : null); }
@@ -759,16 +883,20 @@ async function boot() {
     shapeTowel();
   }
   function frame() {
-    if (!visible || document.hidden) { running = false; return; }
-    const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
+    if ((!visible && SV.mode === "home") || document.hidden) { running = false; return; }
+    const raw = clock.getDelta(), dt = Math.min(raw, 1 / 20), t = clock.elapsedTime;
     step(dt, t, cursor);
-    if (CAM.p !== CAM.goal) {
-      CAM.p = reduce ? CAM.goal : clamp(CAM.p + Math.sign(CAM.goal - CAM.p) * dt / 0.95, 0, 1);
-      applyCam();
+    fadeRobots(Math.min(raw, 0.1));
+    if (SV.mode !== "home" && SV.t < 1) {
+      SV.t = Math.min(1, SV.t + Math.min(raw, 0.1) / 1.15);      // wall-clock: the same glide on a slow machine
+      applyShot(SV.from, SV.to, io3(SV.t));
+      if (SV.t >= 1 && SV.mode === "closing") settleHome();
     }
     renderer.render(scene, camera);
-    place(capDog, toWorld(D.x, D.y, 0));
-    place(capArm, rig.localToWorld(v1.set(0.02, 0, 0)));
+    if (SV.mode === "home") {
+      place(capDog, toWorld(D.x, D.y, 0));
+      place(capArm, rig.localToWorld(v1.set(0.02, 0, 0)));
+    }
     requestAnimationFrame(frame);
   }
   function start() { if (running) return; running = true; clock.getDelta(); requestAnimationFrame(frame); }
@@ -780,7 +908,7 @@ async function boot() {
   renderer.render(scene, camera);
   stage.classList.add("is-live");
   start();
-  if (location.hash === "#folding") openProject(true);
+  { const id = location.hash.slice(1); if (ROBOT[id]) openStudy(id, true, true); }
 
   /* ---------- the towel's weave ---------- */
   function towelTexture() {

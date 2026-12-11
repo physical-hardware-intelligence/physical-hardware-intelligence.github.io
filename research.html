@@ -18,12 +18,6 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
-<script>
-/* ?embed=folding: the homepage shows one project in a side panel */
-(function(){var m=/[?&]embed=([\w-]+)/.exec(location.search);if(!m)return;
-  var d=document.documentElement;d.classList.add('embed');d.setAttribute('data-embed',m[1]);
-  document.write('<base target="_top">');})();
-</script>
 <style>
   .rs-hero{max-width:var(--maxw);margin:0 auto;padding:clamp(88px,11vh,114px) clamp(20px,5vw,44px) 0}
   .rs-hero h1.eyebrow{font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);margin:0 0 clamp(18px,2.4vw,26px)}
@@ -173,11 +167,6 @@
     .reveal,.reveal.vis{opacity:1!important;animation:none!important}
   }
 
-  /* embedded in the homepage panel: just the one project */
-  html.embed,html.embed body{background:transparent}
-  html.embed .nav,html.embed .footer,html.embed main>*{display:none}
-  html.embed main>.pj.embed-on{display:block;padding-top:64px;padding-bottom:48px}
-  html.embed .reveal{opacity:1!important;transform:none!important;animation:none!important}
 </style>
 </head>
 <body>
@@ -518,12 +507,7 @@
   if(tg&&lk)tg.addEventListener('click',function(){
     var o=lk.classList.toggle('open');tg.setAttribute('aria-expanded',o?'true':'false');});
 
-  var emb=document.documentElement.getAttribute('data-embed');
-  if(emb){
-    var sec=document.getElementById(emb); if(sec) sec.classList.add('embed-on');
-    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&window.parent!==window) window.parent.postMessage('phi:close',location.origin); });
-  }
-  else if(location.hash){
+  if(location.hash){
     var tg=document.getElementById(location.hash.slice(1));
     if(tg){
       if('scrollRestoration' in history) history.scrollRestoration='manual';
