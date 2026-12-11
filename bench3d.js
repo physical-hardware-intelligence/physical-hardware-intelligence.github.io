@@ -324,7 +324,14 @@ async function boot() {
       runCube(dt, t);
       return;
     }
-    if (SV.view === "solo") {
+    if (SV.view === "mimic" && MIMIC.at > 0 && t - MIMIC.at < 4 && !reduce) {
+      if (!job.paused) interrupt();
+      job.resumeAt = t + 0.8;
+      const a = arms[0];
+      if (!a.dragging) { a.goal.lerp(MIMIC.goal, Math.min(1, dt * 7)); a.jawGoal = MIMIC.down ? 0.04 : 0.75; }
+      return;
+    }
+    if (SV.view === "solo" || SV.view === "mimic") {
       if (!job.paused) interrupt();
       job.resumeAt = t + 0.8;                   // the fold picks up again once both arms are back
       const a = arms[0];
@@ -355,6 +362,8 @@ async function boot() {
     if (st.release && job.u > 0.3) TOWEL.held = false;
     if (job.u >= 1) { job.k++; job.u = 0; if (job.k >= job.steps.length) job.steps = null; else beginStep(); }
   }
+  // robo_mimic drives the arm with your hand; here the hand is your pointer
+  const MIMIC = { goal: new THREE.Vector3(0.18, SEP - 0.04, 0.16), at: -1, down: false };
   function interrupt() {
     job.paused = true; job.steps = null; job.resumeAt = Infinity;
     if (TOWEL.held) { TOWEL.held = false; TOWEL.falling = true; TOWEL.om = 0; }
@@ -617,8 +626,8 @@ async function boot() {
   // who is in the picture: everyone, the folding pair, one arm, or the dog
   const VIEWS = { all: { go2: 1, a: 1, b: 1, towel: 1, cube: 0 }, pair: { go2: 0, a: 1, b: 1, towel: 1, cube: 0 },
                   solo: { go2: 0, a: 1, b: 0, towel: 0, cube: 0 }, squint: { go2: 0, a: 1, b: 0, towel: 0, cube: 1 },
-                  go2: { go2: 1, a: 0, b: 0, towel: 0, cube: 0 } };
-  const VIEW_OF = { folding: "pair", go2: "go2", squint: "squint", studio: "solo", "robo-mimic": "solo" };
+                  mimic: { go2: 0, a: 1, b: 0, towel: 0, cube: 0 }, go2: { go2: 1, a: 0, b: 0, towel: 0, cube: 0 } };
+  const VIEW_OF = { folding: "pair", go2: "go2", squint: "squint", studio: "solo", "robo-mimic": "mimic" };
   const newShot = () => ({ fullW: 1, fullH: 1, offX: 0, offY: 0, pos: new THREE.Vector3(), look: new THREE.Vector3() });
   // the home view, described over the whole window: same picture, bigger canvas
   function homeOverWindow() {
@@ -647,7 +656,7 @@ async function boot() {
     if (view === "squint")                     // one arm, the cube and the bin
       for (const x of [-0.08, 0.3]) for (const y of [SEP - 0.18, SEP + 0.2]) for (const z of [0, 0.3])
         pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
-    if (view === "solo")                       // one arm, room for its reach
+    if (view === "solo" || view === "mimic")   // one arm, room for its reach
       for (const x of [-0.08, 0.3]) for (const y of [SEP - 0.16, SEP + 0.08]) for (const z of [0, 0.34])
         pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
     if (view === "go2" || view === "all")      // the dog stays put; a body-length box round it, any heading
@@ -943,6 +952,29 @@ async function boot() {
   });
   canvas.addEventListener("pointercancel", letGo);
   canvas.addEventListener("pointerleave", () => { cursor = null; if (!press) setHover(null); });
+
+  if (PAGE) {
+    const C = new THREE.Vector3(), R = new THREE.Vector3(), U = new THREE.Vector3(), F = new THREE.Vector3();
+    // a mirror, not a projection: move your hand up and the gripper goes up,
+    // move it right and the gripper goes right, as you see the arm on screen
+    const follow = (e) => {
+      if (SV.view !== "mimic") return;
+      rig.localToWorld(C.set(0.18, SEP - 0.04, 0.15));
+      const c = screen(C);
+      const dx = clamp((e.clientX - c.x) / innerWidth * 3.2, -1, 1), dy = clamp((c.y - e.clientY) / innerHeight * 3.2, -1, 1);
+      camera.matrixWorld.extractBasis(R, U, F);
+      const g = C.clone().addScaledVector(R, dx * 0.17).addScaledVector(U, dy * 0.13);
+      rig.worldToLocal(g);
+      const sh = new THREE.Vector3(0, SEP, 0.12), d = g.clone().sub(sh), r = d.length();
+      if (r > 0.33) g.copy(sh).addScaledVector(d, 0.33 / r);
+      g.z = Math.max(0.04, g.z); g.x = Math.max(0.07, g.x);
+      MIMIC.goal.copy(g);
+      MIMIC.at = clock.elapsedTime;
+    };
+    addEventListener("pointermove", follow, { passive: true });
+    addEventListener("pointerdown", (e) => { follow(e); MIMIC.down = true; }, { passive: true });
+    addEventListener("pointerup", () => { MIMIC.down = false; }, { passive: true });
+  }
 
   /* ---------- the dog's commands ---------- */
   function setMode(m, quiet) {
