@@ -30,7 +30,7 @@
 
   .ax{--gp:clamp(12px,2vw,22px);--nc:21px;border-bottom:1px solid var(--line)}
   .ax>summary{list-style:none;cursor:pointer;display:grid;
-    grid-template-columns:var(--nc) minmax(0,1fr) minmax(84px,26%) auto;align-items:center;gap:0 var(--gp);
+    grid-template-columns:var(--nc) minmax(0,1fr) auto;align-items:center;gap:0 var(--gp);
     padding:clamp(15px,1.9vw,21px) 0}
   .ax>summary::-webkit-details-marker{display:none}
   .ax>summary:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:2px}
@@ -38,8 +38,6 @@
   .ax-t{display:block;min-width:0}
   .ax-l{display:block;font-family:var(--disp);font-size:clamp(1.12rem,2.1vw,1.5rem);font-weight:500;letter-spacing:-.01em;line-height:1.16}
   .ax-s{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--ink-3);margin-top:5px}
-  .ax-bar{position:relative;height:5px;background:var(--line)}
-  .ax-bar i{position:absolute;left:0;top:0;bottom:0;width:var(--w);background:var(--ink);transition:width .6s var(--ease)}
   .ax-c{font-family:var(--mono);font-size:12.5px;color:var(--ink-2);min-width:2ch;text-align:right}
   .ax-l{background-image:linear-gradient(var(--apple),var(--apple));background-size:0 1px;
     background-repeat:no-repeat;background-position:0 1.12em;transition:background-size .3s var(--ease),color .2s var(--ease)}
@@ -75,39 +73,104 @@
   .det a:hover{border-color:var(--apple)}
   .det a span{font-size:.85em;margin-left:2px}
 
-  .in-z{max-width:var(--maxw);margin:0 auto;padding:clamp(40px,5vw,64px) clamp(20px,5vw,44px) clamp(20px,3vw,32px)}
-  .in-z h2{font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);
-    border-bottom:1px solid var(--line-2);padding-bottom:9px;margin:0 0 16px}
-  .in-z ul{list-style:none;margin:0;padding:0;columns:3;column-gap:clamp(24px,3.4vw,50px)}
-  .in-z li{break-inside:avoid;padding:0 0 8px;font-size:.92rem;line-height:1.4}
-  .in-z b{font-weight:400;font-family:var(--serif)}
-  .in-z b::after{content:"\00a0\00b7\00a0";color:var(--line-2)}
-  .in-z a{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);border-bottom:1px solid transparent}
-  .in-z a+a::before{content:", ";color:var(--line-2)}
-  .in-z a:hover{color:var(--apple);border-color:var(--apple)}
 
+  /* ---- figures ---- */
+  .fig{margin:clamp(26px,3.4vw,40px) 0 clamp(34px,4.4vw,52px)}
+  .fig-h{font-family:var(--disp);font-size:clamp(1.18rem,2.2vw,1.55rem);font-weight:500;letter-spacing:-.01em;line-height:1.2;margin:0}
+  .fig-s{margin:6px 0 clamp(16px,2vw,22px);font-size:.98rem;line-height:1.5;color:var(--ink-2);max-width:64ch}
+  .fig-n{margin:14px 0 0;font-size:.86rem;line-height:1.5;color:var(--ink-3);max-width:72ch}
+  .fig-n a{color:var(--ink-2);border-bottom:1px solid var(--line-2)}
+  .fig-n a:hover{color:var(--apple);border-color:var(--apple)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* the board: company x axis */
+  .mx{display:grid;grid-template-columns:minmax(120px,1.15fr) repeat(4,minmax(0,1fr));border-top:1px solid var(--ink)}
+  .mx>*{min-width:0}
+  .mx-hd{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3);
+    padding:9px 10px 8px 0;border-bottom:1px solid var(--line-2)}
+  .mx-hd a{color:inherit}
+  .mx-hd a:hover{color:var(--apple)}
+  .mx-hd b{font-weight:500;color:var(--ink-2);margin-left:6px}
+  .mx-co,.mx-c{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;display:flex;flex-wrap:wrap;gap:4px;align-items:center;transition:background .15s var(--ease)}
+  .mx-co{font-family:var(--disp);font-size:.98rem;font-weight:500;line-height:1.2}
+  .mx-co small{display:block;width:100%;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--ink-3);font-weight:400;margin-top:2px}
+  .mx-c{padding-left:2px}
+  .mx-row-on{background:var(--paper-2)}
+  .mx-short{display:none}
+  @media (max-width:640px){ .mx-short{display:inline} }
+  .bet{display:inline-flex;align-items:center;gap:6px;font-size:.84rem;line-height:1.15;color:var(--ink);padding:3px 7px 4px;border-radius:2px;
+    border:1px solid var(--line-2);background:var(--paper);white-space:nowrap;transition:border-color .15s,color .15s,background .15s}
+  .bet::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink);flex:none}
+  @media (hover:hover){ .bet:hover{border-color:var(--apple);color:var(--apple)} .bet:hover::before{background:var(--apple)} }
+  .bet:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+  /* the data axis, in hours */
+  .hr-key{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0 0 12px;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+  .hr-key span{display:inline-flex;align-items:center;gap:7px}
+  .hr{position:relative;--lab:clamp(150px,22vw,230px)}
+  .hr-row{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);align-items:center;min-height:48px;border-bottom:1px solid var(--line)}
+  .hr-l{font-family:var(--disp);font-size:.96rem;font-weight:500;line-height:1.15;padding-right:12px}
+  .hr-l small{display:block;font-family:var(--serif);font-style:italic;font-size:.84rem;color:var(--ink-3);font-weight:400;margin-top:1px}
+  .hr-t{position:relative;height:48px}
+  .hr-grid{position:absolute;left:var(--lab);right:0;top:0;bottom:22px;pointer-events:none}
+  .hr-grid i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+  .hr-ax{display:grid;grid-template-columns:var(--lab) minmax(0,1fr);height:22px}
+  .hr-ax div{position:relative}
+  .hr-ax span:first-child{transform:none}
+  .hr-ax span{position:absolute;top:6px;transform:translateX(-50%);font-family:var(--mono);font-size:10.5px;color:var(--ink-3);white-space:nowrap}
+  .hr-span{position:absolute;top:50%;height:1px;background:var(--ink-3)}
+  .dot{position:absolute;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;box-shadow:0 0 0 2px var(--paper);cursor:pointer}
+  .dot.k-robot{background:var(--ink)}
+  .dot.k-device{background:var(--apple)}
+  .dot.k-video{background:var(--paper);border:2px solid var(--apple);width:12px;height:12px;margin:-6px 0 0 -6px}
+  .dot::after{content:"";position:absolute;inset:-10px}
+  .dot:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+  .hr-v{position:absolute;top:50%;transform:translate(10px,-50%);font-family:var(--mono);font-size:11px;color:var(--ink-2);white-space:nowrap;pointer-events:none}
+  .hr-v.left{transform:translate(calc(-100% - 10px),-50%)}
+  .hr-v.up{transform:translate(-50%,-150%);font-size:10px;color:var(--ink-3)}
+  .hr-v.dn{transform:translate(-50%,50%);font-size:10px;color:var(--ink-3)}
+  .key-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .tip{position:absolute;z-index:5;max-width:300px;background:var(--ink);color:var(--paper);padding:9px 11px 10px;border-radius:3px;
+    font-size:.84rem;line-height:1.4;pointer-events:none;opacity:0;transform:translateY(4px);transition:opacity .15s,transform .15s}
+  .tip.on{opacity:1;transform:none}
+  .tip b{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:.06em;display:block;margin-bottom:3px;color:#fff}
+  .tip i{display:block;margin-top:5px;color:#cfc6b6;font-size:.8rem}
+
+  @media (max-width:640px){
+    .mx{grid-template-columns:minmax(0,1.4fr) repeat(4,minmax(0,1fr))}
+    .mx-hd{font-size:9.5px;letter-spacing:.04em;padding-right:0;text-align:center}
+    .mx-hd:first-child{text-align:left}
+    .mx-hd b{display:none}
+    .mx-c{justify-content:center;padding:8px 0}
+    .bet{font-size:0;padding:5px;border:0;background:none;gap:0}
+    .bet::before{width:9px;height:9px}
+    .mx-co small{display:none}
+    .mx-long{display:none}
+    .hr{--lab:0px}
+    .hr-row{grid-template-columns:1fr;padding:8px 0 2px;min-height:0}
+    .hr-l{padding:0}
+    .hr-ax{grid-template-columns:1fr}
+    .hr-grid{bottom:22px}
+  }
 
   .reveal{opacity:0}
   .reveal.vis{animation:rv .5s var(--ease) both}
   @keyframes rv{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
-  @media (max-width:900px){ .in-z ul{columns:2} }
   @media (max-width:820px){
     .ax>summary{grid-template-columns:var(--nc) minmax(0,1fr) auto;gap:0 12px}
     .ax-n{grid-column:1;grid-row:1}
     .ax-t{grid-column:2;grid-row:1}
     .ax-c{grid-column:3;grid-row:1;align-self:start;margin-top:4px}
-    .ax-bar{grid-column:1/-1;grid-row:2;margin-top:12px}
     .ax-b{padding-left:0}
     .grp{grid-template-columns:minmax(0,1fr);gap:0;padding-bottom:19px}
     .grp-h{grid-column:1;margin:0 0 8px}
     .grp-w{max-width:none}
     .grp-c,.grp-d,.det{grid-column:1}
   }
-  @media (max-width:520px){ .in-z ul{columns:1} }
   @media (prefers-reduced-motion:reduce){
     .reveal,.reveal.vis{opacity:1!important;animation:none!important}
-    .ax-bar i{transition:none} .det.on{animation:none}
+    .det.on{animation:none}
   }
 </style>
 </head>
@@ -142,114 +205,128 @@
     <p class="in-key">
       <span><b>14</b> companies</span>
       <span><b>4</b> axes</span>
-      <span><b>30</b> placements</span>
+      <span><b>32</b> bets</span>
       <span>italics &#61; what the bet costs</span>
-      <span>tap a name for the source</span>
+      <span>every claim links its source</span>
     </p>
 
+    <section class="fig reveal" aria-labelledby="board-h">
+      <h2 class="fig-h" id="board-h">Who is betting on what</h2>
+      <p class="fig-s">A row per company, a column per axis. A company can bet on more than one. Tap any bet to read it, with its source.</p>
+      <div class="mx" id="mx"></div>
+    </section>
+
+    <section class="fig reveal" aria-labelledby="hours-h">
+      <h2 class="fig-h" id="hours-h">The data axis, measured in hours</h2>
+      <p class="fig-s">Published training data, on a log scale: each gridline is ten times the last. The further right, the less of it came from a robot.</p>
+      <p class="hr-key" aria-hidden="true">
+        <span><i class="key-dot" style="background:var(--ink)"></i>A robot, real actions</span>
+        <span><i class="key-dot" style="background:var(--apple)"></i>A human wearing a device</span>
+        <span><i class="key-dot" style="border:2px solid var(--apple)"></i>Human video, actions inferred</span>
+      </p>
+      <div class="hr" id="hours"></div>
+      <p class="fig-n" id="hoursNote">Not on the chart, because no hour count is published: <a href="https://www.therobotreport.com/rhoda-ai-exits-stealth-with-450m-to-train-robots-from-video/" target="_blank" rel="noopener">Rhoda AI</a> (hundreds of millions of web videos), Skild AI, Sunday Robotics, Google DeepMind&#x27;s Gemini Robotics 1.5 and 2, and <a href="https://arxiv.org/abs/2511.14759" target="_blank" rel="noopener">&pi;*0.6</a> (&ldquo;tens of thousands of hours&rdquo;). Hours of different kinds are not equal: an hour of video holds no robot action at all. Checked 11 December 2026.</p>
+    </section>
+
     <div id="map">
-      <details class="ax reveal" id="a-data">
+      <details class="ax reveal" id="a-data" data-col="Data">
         <summary>
           <span class="ax-n">01</span>
           <span class="ax-t"><span class="ax-l">Scale the data</span><span class="ax-s">Where competence comes from</span></span>
-          <span class="ax-bar" style="--w:100.0%" aria-hidden="true"><i></i></span>
-          <span class="ax-c">12</span>
+          <span class="ax-c">14</span>
         </summary>
         <div class="ax-b">
-          <div class="grp">
+          <div class="grp" data-short="own trials">
             <div class="grp-h"><p class="grp-l">its own trials</p><p class="grp-w">the most expensive route. It needs real robots practising, on real time</p></div>
             <div class="grp-c"><a class="chip" href="https://arxiv.org/abs/2511.14759" target="_blank" rel="noopener">Physical Intelligence</a></div>
-            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>Demonstrations, then expert corrections, then RL from its own autonomous attempts. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2511.14759" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>&pi;*0.6 learns from demonstrations, expert corrections and its own autonomous attempts, by offline RL in repeated rounds. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2511.14759" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="teleop">
             <div class="grp-h"><p class="grp-l">a human at the controls</p><p class="grp-w">an hour of human time per hour of data</p></div>
             <div class="grp-c"><a class="chip" href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">Physical Intelligence</a><a class="chip" href="https://toyotaresearchinstitute.github.io/lbm1/" target="_blank" rel="noopener">Toyota Research Institute</a><a class="chip" href="https://arxiv.org/abs/2510.03342" target="_blank" rel="noopener">Google DeepMind</a></div>
-            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>Over 10,000 hours of its own teleoperated demonstrations, seven robot configurations, 68 tasks. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Toyota Research Institute</b>468 hours of its own bimanual teleop plus 1,150 hours of public robot data. Cameras and proprioception only, no force. <i class="det-o">from Tedrake, MIT</i> <a href="https://toyotaresearchinstitute.github.io/lbm1/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Google DeepMind</b>Multi-embodiment robot data collected on ALOHA-2, bi-arm Franka and the Apollo humanoid. <a href="https://arxiv.org/abs/2510.03342" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
-            <div class="grp-h"><p class="grp-l">a glove, and no robot</p><p class="grp-w">the arm behind the hand is still a human arm</p></div>
-            <div class="grp-c"><a class="chip" href="https://www.sunday.ai/blog/no-robot-data" target="_blank" rel="noopener">Sunday Robotics</a></div>
-            <div class="grp-d"><p class="det"><b>Sunday Robotics</b>A Skill Capture Glove with the exact same geometry and sensor layout as the robot hand, to remove the translation gap. <i class="det-o">from Chi and Zhao, from Song&#x27;s group at Columbia and Stanford</i> <a href="https://www.sunday.ai/blog/no-robot-data" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>About 10,000 hours of its own teleoperated demonstrations, seven robot configurations, 68 tasks. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Toyota Research Institute</b>468 hours of its own bimanual teleop plus about 1,150 hours of public robot data. The inputs are cameras, proprioception and language. No force. <i class="det-o">from Tedrake, MIT</i> <a href="https://toyotaresearchinstitute.github.io/lbm1/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Google DeepMind</b>Gemini Robotics 1.5 trains on multi-embodiment robot data from ALOHA, a bi-arm Franka and the Apollo humanoid. <a href="https://arxiv.org/abs/2510.03342" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="wearable">
+            <div class="grp-h"><p class="grp-l">a device on a human, and no robot</p><p class="grp-w">the arm behind the hand is still a human arm</p></div>
+            <div class="grp-c"><a class="chip" href="https://www.sunday.ai/blog/no-robot-data" target="_blank" rel="noopener">Sunday Robotics</a><a class="chip" href="https://generalistai.com/blog/gen-1" target="_blank" rel="noopener">Generalist AI</a><a class="chip" href="https://techcrunch.com/2026/05/06/khosla-backed-robotics-startup-genesis-ai-has-gone-full-stack-demo-shows/" target="_blank" rel="noopener">Genesis AI</a></div>
+            <div class="grp-d"><p class="det"><b>Sunday Robotics</b>A Skill Capture Glove with the exact same geometry and sensor layout as the robot hand, to remove the translation gap. <i class="det-o">from Zhao, Stanford + Chi, Columbia and Stanford</i> <a href="https://www.sunday.ai/blog/no-robot-data" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Generalist AI</b>GEN-1 pretrains on over half a million hours from low-cost wearables on people, and no robot data at all. <a href="https://generalistai.com/blog/gen-1" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Genesis AI</b>A sensor glove built as a real-life double of its robot hand, which is the size and shape of a human one. <i class="det-o">from Zhou Xian, CEO</i> <a href="https://techcrunch.com/2026/05/06/khosla-backed-robotics-startup-genesis-ai-has-gone-full-stack-demo-shows/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="human video">
             <div class="grp-h"><p class="grp-l">humans on video</p><p class="grp-w">no true actions, ever. Video shows what happened, never what was commanded</p></div>
-            <div class="grp-c"><a class="chip" href="https://huggingface.co/blog/nvidia/gr00t-n1-7" target="_blank" rel="noopener">NVIDIA</a><a class="chip" href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">Dyna Robotics</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a><a class="chip" href="https://www.therobotreport.com/rhoda-ai-exits-stealth-with-450m-to-train-robots-from-video/" target="_blank" rel="noopener">Rhoda AI</a></div>
-            <div class="grp-d"><p class="det"><b>NVIDIA</b>GR00T N1.7 pretrains on EgoScale: 20,854 hours of human egocentric video across twenty-plus task categories. <a href="https://huggingface.co/blog/nvidia/gr00t-n1-7" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Dyna Robotics</b>A world-action model pre-trained on over a million hours of egocentric human video, actions inferred from 3D hand-pose tracks. <a href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Pre-trains on internet human video, on the view that humans are another form factor. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Rhoda AI</b>Pretrains on hundreds of millions of web videos, then asks for one to ten hours of trajectory data per new task. <a href="https://www.therobotreport.com/rhoda-ai-exits-stealth-with-450m-to-train-robots-from-video/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-c"><a class="chip" href="https://research.nvidia.com/labs/gear/gr00t-2/" target="_blank" rel="noopener">NVIDIA</a><a class="chip" href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">Dyna Robotics</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a><a class="chip" href="https://www.therobotreport.com/rhoda-ai-exits-stealth-with-450m-to-train-robots-from-video/" target="_blank" rel="noopener">Rhoda AI</a></div>
+            <div class="grp-d"><p class="det"><b>NVIDIA</b>GR00T 2 pretrains on 402,730 hours of egocentric video of people at work, next to 23,500 hours of robot teleop. Code due in December. <a href="https://research.nvidia.com/labs/gear/gr00t-2/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Dyna Robotics</b>A world-action model pre-trained on over a million hours of egocentric human video, actions inferred from 3D hand-pose tracks. <a href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Pre-trains on internet human video, on the view that humans are also a form of robot. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Rhoda AI</b>Pretrains on hundreds of millions of web videos, then needs as little as ten hours of teleoperation for a new task. <a href="https://www.therobotreport.com/rhoda-ai-exits-stealth-with-450m-to-train-robots-from-video/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="simulation">
             <div class="grp-h"><p class="grp-l">a simulator</p><p class="grp-w">wrong in exactly the place contact happens: friction, deformation, compliance</p></div>
-            <div class="grp-c"><a class="chip" href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">Eka Robotics</a><a class="chip" href="https://www.genesis.ai/press/genesis-ai-emerges-from-stealth-with-dollar105m-to-build-universal-robotics-found" target="_blank" rel="noopener">Genesis AI</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a></div>
-            <div class="grp-d"><p class="det"><b>Eka Robotics</b>High-fidelity simulation and tactile grippers, explicitly instead of human imitation data. <i class="det-o">from Agrawal, MIT + Haarnoja, ex-DeepMind</i> <a href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Genesis AI</b>An in-house simulation stack generating synthetic data at scale, paired with real-robot collection. A dual engine. <i class="det-o">from Zhou Xian, CEO; the Genesis engine came from a 20-plus-lab collaboration</i> <a href="https://www.genesis.ai/press/genesis-ai-emerges-from-stealth-with-dollar105m-to-build-universal-robotics-found" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Names large-scale simulation alongside internet video as the two pre-training sources, simulation first. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+            <div class="grp-c"><a class="chip" href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">Eka Robotics</a><a class="chip" href="https://www.newswire.ca/news-releases/genesis-ai-emerges-from-stealth-with-105m-to-build-universal-robotics-foundation-model-and-horizontal-platform-for-general-purpose-physical-ai-879778839.html" target="_blank" rel="noopener">Genesis AI</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a></div>
+            <div class="grp-d"><p class="det"><b>Eka Robotics</b>High-fidelity simulation and tactile grippers, explicitly instead of human imitation data. <i class="det-o">from Agrawal, MIT + Haarnoja, ex-DeepMind</i> <a href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Genesis AI</b>An in-house simulation stack generating synthetic data at scale, paired with real-robot collection. <i class="det-o">from Zhou Xian, CEO</i> <a href="https://www.newswire.ca/news-releases/genesis-ai-emerges-from-stealth-with-105m-to-build-universal-robotics-foundation-model-and-horizontal-platform-for-general-purpose-physical-ai-879778839.html" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Names large-scale simulation and internet video as the two sources that pre-train its brain. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
           </div>
         </div>
       </details>
-      <details class="ax reveal" id="a-repr">
+      <details class="ax reveal" id="a-repr" data-col="Representation">
         <summary>
           <span class="ax-n">02</span>
           <span class="ax-t"><span class="ax-l">Scale the representation</span><span class="ax-s">What the model actually predicts</span></span>
-          <span class="ax-bar" style="--w:58.33%" aria-hidden="true"><i></i></span>
           <span class="ax-c">7</span>
         </summary>
         <div class="ax-b">
-          <div class="grp">
+          <div class="grp" data-short="language">
             <div class="grp-h"><p class="grp-l">language as the bridge</p><p class="grp-w">language underdetermines force. You cannot say how hard to squeeze</p></div>
-            <div class="grp-c"><a class="chip" href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">Google DeepMind</a><a class="chip" href="https://www.pi.website/blog/pi0" target="_blank" rel="noopener">Physical Intelligence</a></div>
-            <div class="grp-d"><p class="det"><b>Google DeepMind</b>Gemini Robotics 2 pairs a thinking VLA with ER 2, an embodied-reasoning model that plans before it acts. <a href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Physical Intelligence</b>A vision-language-action model emitting continuous action chunks by flow matching. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://www.pi.website/blog/pi0" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-c"><a class="chip" href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">Google DeepMind</a><a class="chip" href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">Physical Intelligence</a></div>
+            <div class="grp-d"><p class="det"><b>Google DeepMind</b>Gemini Robotics 2 splits the work: Gemini Robotics ER 2 reasons about the steps, and the VLA turns them into motor commands. <a href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Physical Intelligence</b>&pi;0 bolts an action expert onto a vision-language model and emits continuous action chunks by flow matching. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="force">
             <div class="grp-h"><p class="grp-l">force as the native channel</p><p class="grp-w">new hardware, and nothing pretrained to start from</p></div>
             <div class="grp-c"><a class="chip" href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">Eka Robotics</a></div>
             <div class="grp-d"><p class="det"><b>Eka Robotics</b>Force, not language, as the native representation of physical interaction. <i class="det-o">from Agrawal, MIT + Haarnoja, ex-DeepMind</i> <a href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+          </div><div class="grp" data-short="video + action">
             <div class="grp-h"><p class="grp-l">future video and action, jointly</p><p class="grp-w">predicting pixels well is not the same as controlling well</p></div>
             <div class="grp-c"><a class="chip" href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">Dyna Robotics</a><a class="chip" href="https://www.rhoda.ai/research/scaling-web-video-pretraining" target="_blank" rel="noopener">Rhoda AI</a></div>
-            <div class="grp-d"><p class="det"><b>Dyna Robotics</b>Dyna-2 predicts future frames and robot actions together, as one world-action model. <a href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Rhoda AI</b>A Direct Video Action model: forecast the video, act on the forecast. Measured on one real job, and they say so. <a href="https://www.rhoda.ai/research/scaling-web-video-pretraining" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-d"><p class="det"><b>Dyna Robotics</b>Dyna-2 predicts future frames and robot actions together, as one world-action model. <a href="https://www.dyna.co/dyna-2" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Rhoda AI</b>A Direct Video-Action model forecasts the video, and a separate inverse-dynamics model turns it into actions. One task, one robot, one setup, and they say so. <a href="https://www.rhoda.ai/research/scaling-web-video-pretraining" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="latent actions">
             <div class="grp-h"><p class="grp-l">latent actions, inferred not labelled</p><p class="grp-w">the latent space is unlabelled, so nobody can tell you what it learned</p></div>
-            <div class="grp-c"><a class="chip" href="https://www.agibot.com/article/231/detail/63.html" target="_blank" rel="noopener">AgiBot</a></div>
-            <div class="grp-d"><p class="det"><b>AgiBot</b>GO-2 is a ViLLA model, vision-language-latent-action, bridging planning and execution. <a href="https://www.agibot.com/article/231/detail/63.html" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-c"><a class="chip" href="https://arxiv.org/abs/2503.06669" target="_blank" rel="noopener">AgiBot</a></div>
+            <div class="grp-d"><p class="det"><b>AgiBot</b>GO-1 introduced ViLLA, vision-language-latent-action: latent actions let it learn from human video that carries no action labels. <a href="https://arxiv.org/abs/2503.06669" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="physics + risk">
             <div class="grp-h"><p class="grp-l">physics and uncertainty, not language</p><p class="grp-w">a belief about risk is harder to demo than a robot following an instruction</p></div>
             <div class="grp-c"><a class="chip" href="https://www.fieldai.com/news/fieldai-announces-over-400m-in-funds-raised-to-advance-embodied-ai-at-scale" target="_blank" rel="noopener">Field AI</a></div>
             <div class="grp-d"><p class="det"><b>Field AI</b>Physics-first foundation models, intrinsically risk-aware, navigating with no prior maps, GPS or predefined paths. <a href="https://www.fieldai.com/news/fieldai-announces-over-400m-in-funds-raised-to-advance-embodied-ai-at-scale" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
           </div>
         </div>
       </details>
-      <details class="ax reveal" id="a-tasks">
+      <details class="ax reveal" id="a-tasks" data-col="Tasks">
         <summary>
           <span class="ax-n">03</span>
           <span class="ax-t"><span class="ax-l">Scale the tasks</span><span class="ax-s">How a new task arrives</span></span>
-          <span class="ax-bar" style="--w:50.0%" aria-hidden="true"><i></i></span>
           <span class="ax-c">6</span>
         </summary>
         <div class="ax-b">
-          <div class="grp">
+          <div class="grp" data-short="many tasks">
             <div class="grp-h"><p class="grp-l">many tasks, one model</p><p class="grp-w">interference. A new task quietly degrades the old ones</p></div>
-            <div class="grp-c"><a class="chip" href="https://www.pi.website/blog/pi0" target="_blank" rel="noopener">Physical Intelligence</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a><a class="chip" href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">Eka Robotics</a></div>
-            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>One policy across many jobs rather than one policy per job. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://www.pi.website/blog/pi0" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Generality across task and hardware is the stated product, not a side effect. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Eka Robotics</b>Says robotics faced a tradeoff, generality or speed, and that the real world requires both. <i class="det-o">from Agrawal, MIT + Haarnoja, ex-DeepMind</i> <a href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-c"><a class="chip" href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">Physical Intelligence</a><a class="chip" href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">Skild AI</a><a class="chip" href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">Eka Robotics</a></div>
+            <div class="grp-d"><p class="det"><b>Physical Intelligence</b>One generalist policy across 68 tasks and seven robot configurations, rather than one policy per job. <i class="det-o">from Levine, Berkeley + Finn, Stanford</i> <a href="https://arxiv.org/abs/2410.24164" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>Generality across task and hardware is the stated product, not a side effect. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.skild.ai/blogs/building-the-general-purpose-robotic-brain" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Eka Robotics</b>Aims to break the old tradeoff between a general robot and a fast one. <i class="det-o">from Agrawal, MIT + Haarnoja, ex-DeepMind</i> <a href="https://www.humanoidsdaily.com/news/the-era-of-eka-new-startup-unveils-vision-force-action-model-to-crack-dexterity" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="one demo">
             <div class="grp-h"><p class="grp-l">one demonstration, no retraining</p><p class="grp-w">in-context skills stay more brittle than finetuned ones, by their own admission</p></div>
             <div class="grp-c"><a class="chip" href="https://generalistai.com/blog/gen-1.5" target="_blank" rel="noopener">Generalist AI</a></div>
-            <div class="grp-d"><p class="det"><b>Generalist AI</b>59% one-shot across ten tasks with no gradient updates. 83% after ten gradient steps on five minutes of new data. <a href="https://generalistai.com/blog/gen-1.5" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-d"><p class="det"><b>Generalist AI</b>59% average success across ten tasks from one in-context demonstration. 83% after ten gradient steps on five minutes of data per task. <a href="https://generalistai.com/blog/gen-1.5" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="plan, then act">
             <div class="grp-h"><p class="grp-l">plan it, then execute it</p><p class="grp-w">a planner that is wrong is confidently wrong for a long time</p></div>
             <div class="grp-c"><a class="chip" href="https://www.prnewswire.com/news-releases/agibot-unveils-new-generation-of-embodied-ai-robots-and-models-accelerating-real-world-deployment-of-physical-ai-302746195.html" target="_blank" rel="noopener">AgiBot</a></div>
             <div class="grp-d"><p class="det"><b>AgiBot</b>GO-2 bridges planning and execution with an action chain-of-thought, for long-horizon work. <a href="https://www.prnewswire.com/news-releases/agibot-unveils-new-generation-of-embodied-ai-robots-and-models-accelerating-real-world-deployment-of-physical-ai-302746195.html" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+          </div><div class="grp" data-short="reliability">
             <div class="grp-h"><p class="grp-l">reliability as the headline number</p><p class="grp-w">says nothing about the second task, or the fortieth</p></div>
             <div class="grp-c"><a class="chip" href="https://www.prnewswire.com/news-releases/dyna-robotics-unveils-dyna-1-the-first-commercial-ready-robot-foundation-model-offering-fully-autonomous-round-the-clock-dexterity-302441437.html" target="_blank" rel="noopener">Dyna Robotics</a></div>
             <div class="grp-d"><p class="det"><b>Dyna Robotics</b>DYNA-1 folded over 800 napkins across 24 hours at 99.4%, zero interventions, 60% of human throughput. <a href="https://www.prnewswire.com/news-releases/dyna-robotics-unveils-dyna-1-the-first-commercial-ready-robot-foundation-model-offering-fully-autonomous-round-the-clock-dexterity-302441437.html" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
           </div>
         </div>
       </details>
-      <details class="ax reveal" id="a-bodies">
+      <details class="ax reveal" id="a-bodies" data-col="Bodies">
         <summary>
           <span class="ax-n">04</span>
           <span class="ax-t"><span class="ax-l">Scale the bodies</span><span class="ax-s">What the model is allowed to run on</span></span>
-          <span class="ax-bar" style="--w:41.67%" aria-hidden="true"><i></i></span>
           <span class="ax-c">5</span>
         </summary>
         <div class="ax-b">
-          <div class="grp">
+          <div class="grp" data-short="many bodies">
             <div class="grp-h"><p class="grp-l">one policy, many bodies</p><p class="grp-w">nothing is tuned for anything, and the last few percent is where deployment lives</p></div>
             <div class="grp-c"><a class="chip" href="https://nvidianews.nvidia.com/news/nvidia-isaac-gr00t-n1-open-humanoid-robot-foundation-model-simulation-frameworks" target="_blank" rel="noopener">NVIDIA</a><a class="chip" href="https://www.therobotreport.com/skild-ai-raises-1-4b-building-omni-bodied-robot-skild-brain/" target="_blank" rel="noopener">Skild AI</a><a class="chip" href="https://www.fieldai.com/news/fieldai-announces-over-400m-in-funds-raised-to-advance-embodied-ai-at-scale" target="_blank" rel="noopener">Field AI</a><a class="chip" href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">Google DeepMind</a></div>
-            <div class="grp-d"><p class="det"><b>NVIDIA</b>GR00T N1 shipped as the first open humanoid foundation model, then opened to every developer. <a href="https://nvidianews.nvidia.com/news/nvidia-isaac-gr00t-n1-open-humanoid-robot-foundation-model-simulation-frameworks" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>One omni-bodied model for quadrupeds, humanoids, tabletop arms and mobile manipulators. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.therobotreport.com/skild-ai-raises-1-4b-building-omni-bodied-robot-skild-brain/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Field AI</b>One autonomy across humanoids, quadrupeds, wheeled robots and passenger-scale vehicles. <a href="https://www.fieldai.com/news/fieldai-announces-over-400m-in-funds-raised-to-advance-embodied-ai-at-scale" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Google DeepMind</b>Gemini Robotics 2 adapts to a new bi-arm embodiment in hours, typically under 200 examples. The SO-101 is one of them. <a href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
-          </div><div class="grp">
+            <div class="grp-d"><p class="det"><b>NVIDIA</b>Called GR00T N1 the world&#x27;s first open, fully customisable humanoid foundation model, and released it to every developer. <a href="https://nvidianews.nvidia.com/news/nvidia-isaac-gr00t-n1-open-humanoid-robot-foundation-model-simulation-frameworks" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Skild AI</b>One omni-bodied model for quadrupeds, humanoids, tabletop arms and mobile manipulators. <i class="det-o">from Pathak and Gupta, CMU</i> <a href="https://www.therobotreport.com/skild-ai-raises-1-4b-building-omni-bodied-robot-skild-brain/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Field AI</b>One autonomy across humanoids, quadrupeds, wheeled robots and passenger-scale vehicles. <a href="https://www.fieldai.com/news/fieldai-announces-over-400m-in-funds-raised-to-advance-embodied-ai-at-scale" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p><p class="det"><b>Google DeepMind</b>Gemini Robotics 2 adapts to a new bi-arm embodiment in a few hours, typically from under 200 examples. Shown running on the SO-101 among others. <a href="https://deepmind.google/blog/gemini-robotics-2-brings-whole-body-intelligence-to-robots/" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
+          </div><div class="grp" data-short="one body, mass-made">
             <div class="grp-h"><p class="grp-l">one body, mass-manufactured</p><p class="grp-w">you must be right about the design before you tool up</p></div>
             <div class="grp-c"><a class="chip" href="https://www.figure.ai/news/ramping-figure-03-production" target="_blank" rel="noopener">Figure AI</a></div>
             <div class="grp-d"><p class="det"><b>Figure AI</b>One Figure 03 per hour at BotQ, up from one a day in under 120 days. A 24x ramp. <a href="https://www.figure.ai/news/ramping-figure-03-production" target="_blank" rel="noopener">source<span aria-hidden="true">&#8599;</span></a></p></div>
@@ -259,10 +336,6 @@
     </div>
   </div>
 
-  <section class="in-z">
-    <h2 class="reveal">Every company, and the axes it is betting on</h2>
-    <ul class="reveal"><li><b>AgiBot</b><a href="#a-repr">representation</a><a href="#a-tasks">tasks</a></li><li><b>Dyna Robotics</b><a href="#a-data">data</a><a href="#a-repr">representation</a><a href="#a-tasks">tasks</a></li><li><b>Eka Robotics</b><a href="#a-data">data</a><a href="#a-repr">representation</a><a href="#a-tasks">tasks</a></li><li><b>Field AI</b><a href="#a-repr">representation</a><a href="#a-bodies">bodies</a></li><li><b>Figure AI</b><a href="#a-bodies">bodies</a></li><li><b>Generalist AI</b><a href="#a-tasks">tasks</a></li><li><b>Genesis AI</b><a href="#a-data">data</a></li><li><b>Google DeepMind</b><a href="#a-data">data</a><a href="#a-repr">representation</a><a href="#a-bodies">bodies</a></li><li><b>NVIDIA</b><a href="#a-data">data</a><a href="#a-bodies">bodies</a></li><li><b>Physical Intelligence</b><a href="#a-data">data</a><a href="#a-repr">representation</a><a href="#a-tasks">tasks</a></li><li><b>Rhoda AI</b><a href="#a-data">data</a><a href="#a-repr">representation</a></li><li><b>Skild AI</b><a href="#a-data">data</a><a href="#a-tasks">tasks</a><a href="#a-bodies">bodies</a></li><li><b>Sunday Robotics</b><a href="#a-data">data</a></li><li><b>Toyota Research Institute</b><a href="#a-data">data</a></li></ul>
-  </section>
 
 </main>
 
@@ -297,12 +370,13 @@
   axes.forEach(function(a){
     a.addEventListener('toggle',function(){
       if(a.open) axes.forEach(function(o){ if(o!==a) o.open=false; });
-      else clear();
+      else clear(a);
     });
   });
-  function clear(){
-    map.querySelectorAll('.det.on').forEach(function(d){d.classList.remove('on');});
-    map.querySelectorAll('.chip.on').forEach(function(c){
+  function clear(scope){
+    scope=scope||map;
+    scope.querySelectorAll('.det.on').forEach(function(d){d.classList.remove('on');});
+    scope.querySelectorAll('.chip.on').forEach(function(c){
       c.classList.remove('on');c.setAttribute('aria-expanded','false');});
   }
   // chips are real links to the source; JS upgrades them to reveal in place.
@@ -328,6 +402,94 @@
   document.querySelectorAll('.in-z a').forEach(function(a){
     a.addEventListener('click',function(){setTimeout(fromHash,0);});
   });
+  /* ---- the board, built from the axes below so there is one source of truth ---- */
+  var mx=document.getElementById('mx');
+  if(mx){
+    var cos={}, cols=axes.map(function(a){return {id:a.id,name:a.getAttribute('data-col'),n:0};});
+    axes.forEach(function(a,ci){
+      a.querySelectorAll('.grp').forEach(function(g){
+        g.querySelectorAll('.chip').forEach(function(c){
+          var n=c.textContent.trim();
+          (cos[n]=cos[n]||{name:n,bets:[[],[],[],[]]}).bets[ci].push({short:g.getAttribute('data-short'),chip:c,axis:a});
+        });
+      });
+    });
+    var rows=Object.keys(cos).map(function(k){var c=cos[k];c.k=c.bets.filter(function(b){return b.length;}).length;return c;});
+    rows.forEach(function(r){r.bets.forEach(function(b,i){if(b.length)cols[i].n++;});});
+    rows.sort(function(a,b){return b.k-a.k||a.name.localeCompare(b.name);});
+    var h='<div class="mx-hd">Company</div>';
+    cols.forEach(function(c){h+='<div class="mx-hd"><a href="#'+c.id+'">'+(c.name==='Representation'?'<span class="mx-long">Representation</span><span class="mx-short">Repr.</span>':c.name)+'</a><b>'+c.n+'</b></div>';});
+    mx.innerHTML=h;
+    rows.forEach(function(r,ri){
+      var co=document.createElement('div');co.className='mx-co';co.setAttribute('data-r',ri);
+      co.innerHTML=r.name+'<small>'+r.k+(r.k>1?' axes':' axis')+'</small>';mx.appendChild(co);
+      r.bets.forEach(function(bs,ci){
+        var cell=document.createElement('div');cell.className='mx-c';cell.setAttribute('data-r',ri);
+        bs.forEach(function(b){
+          var a=document.createElement('a');a.className='bet';a.href='#'+cols[ci].id;a.textContent=b.short;
+          a.setAttribute('aria-label',r.name+', '+cols[ci].name+': '+b.short);
+          a.addEventListener('click',function(e){
+            e.preventDefault();
+            b.axis.open=true;
+            setTimeout(function(){
+              clear();
+              b.chip.classList.add('on');b.chip.setAttribute('aria-expanded','true');
+              var grp=b.chip.closest('.grp'),cs=[].slice.call(grp.querySelectorAll('.chip'));
+              var det=grp.querySelectorAll('.det')[cs.indexOf(b.chip)];if(det)det.classList.add('on');
+              b.chip.scrollIntoView({block:'center',behavior:'smooth'});b.chip.focus({preventScroll:true});
+            },60);
+          });
+          cell.appendChild(a);
+        });
+        mx.appendChild(cell);
+      });
+    });
+    mx.addEventListener('mouseover',function(e){
+      var c=e.target.closest('[data-r]'),r=c&&c.getAttribute('data-r');
+      mx.querySelectorAll('.mx-row-on').forEach(function(x){if(x.getAttribute('data-r')!==r)x.classList.remove('mx-row-on');});
+      if(r!=null)mx.querySelectorAll('[data-r="'+r+'"]').forEach(function(x){x.classList.add('mx-row-on');});
+    });
+    mx.addEventListener('mouseleave',function(){mx.querySelectorAll('.mx-row-on').forEach(function(x){x.classList.remove('mx-row-on');});});
+  }
+
+  /* ---- the data axis, in hours. Every number is the company's own, linked. ---- */
+  var HOURS=[{"co": "Toyota Research Institute", "model": "LBM", "when": "July 2025", "pts": [{"k": "robot", "h": 468, "lab": "468 h", "src": "https://toyotaresearchinstitute.github.io/lbm1/", "say": "468 hours of its own bimanual robot teleoperation, before about 1,150 hours of public robot data."}]}, {"co": "Figure AI", "model": "Helix", "when": "February 2025", "pts": [{"k": "robot", "h": 500, "lab": "~500 h", "src": "https://www.figure.ai/news/helix", "say": "About 500 hours of teleoperated behaviours, many robots and many operators."}]}, {"co": "AgiBot", "model": "AgiBot World", "when": "March 2025", "pts": [{"k": "robot", "h": 2976.4, "lab": "2,976 h", "src": "https://huggingface.co/datasets/agibot-world/AgiBotWorld-Beta", "say": "Over a million teleoperated trajectories from 100 robots, 2,976 hours in all."}]}, {"co": "Physical Intelligence", "model": "&pi;0", "when": "October 2024", "pts": [{"k": "robot", "h": 10000, "lab": "~10,000 h", "src": "https://arxiv.org/abs/2410.24164", "say": "About 10,000 hours of its own teleoperated demonstrations."}]}, {"co": "NVIDIA", "model": "GR00T 2", "when": "November 2026", "pts": [{"k": "device", "h": 10184, "lab": "10k h", "src": "https://research.nvidia.com/labs/gear/gr00t-2/", "say": "10,184 hours of demonstrations with a handheld UMI gripper, across 2,897 tasks."}, {"k": "robot", "h": 23500, "lab": "23.5k h", "src": "https://research.nvidia.com/labs/gear/gr00t-2/", "say": "23,500 hours of robot teleoperation."}, {"k": "video", "h": 402730, "lab": "403k h", "src": "https://research.nvidia.com/labs/gear/gr00t-2/", "say": "402,730 hours of egocentric video of people at work."}]}, {"co": "Generalist AI", "model": "GEN-1", "when": "April 2026", "pts": [{"k": "device", "h": 500000, "lab": "500k+ h", "src": "https://generalistai.com/blog/gen-1", "say": "Over half a million hours from low-cost wearables on people. No robot data in pretraining."}]}, {"co": "Dyna Robotics", "model": "Dyna-2", "when": "August 2026", "pts": [{"k": "video", "h": 1000000, "lab": "1M+ h", "src": "https://www.dyna.co/dyna-2", "say": "More than a million hours of egocentric human video; actions come from 3D hand-pose tracks."}]}];
+  var hr=document.getElementById('hours');
+  if(hr){
+    var LO=2,HI=Math.log10(2e6),X=function(v){return (Math.log10(v)-LO)/(HI-LO)*100;};
+    var KIND={robot:'a robot, real actions',device:'a human wearing a device',video:'human video, actions inferred'};
+    var grid='<div class="hr-grid" aria-hidden="true">',ax='<div class="hr-ax" aria-hidden="true"><div></div><div>';
+    [[100,'100 h'],[1e3,'1k'],[1e4,'10k'],[1e5,'100k'],[1e6,'1M h']].forEach(function(t){
+      grid+='<i style="left:'+X(t[0])+'%"></i>';ax+='<span style="left:'+X(t[0])+'%">'+t[1]+'</span>';});
+    var out='';
+    HOURS.sort(function(a,b){return Math.max.apply(null,a.pts.map(function(p){return p.h;}))-Math.max.apply(null,b.pts.map(function(p){return p.h;}));});
+    HOURS.forEach(function(r){
+      var xs=r.pts.map(function(p){return X(p.h);}),lo=Math.min.apply(null,xs),hi=Math.max.apply(null,xs);
+      out+='<div class="hr-row"><div class="hr-l">'+r.co+'<small>'+r.model+' · '+r.when+'</small></div><div class="hr-t">';
+      if(r.pts.length>1)out+='<i class="hr-span" style="left:'+lo+'%;width:'+(hi-lo)+'%"></i>';
+      r.pts.forEach(function(p,i){
+        out+='<a class="dot k-'+p.k+'" style="left:'+X(p.h)+'%" href="'+p.src+'" target="_blank" rel="noopener" data-i="'+HOURS.indexOf(r)+'.'+i+'" aria-label="'+r.co+' '+r.model+': '+p.lab+' of '+KIND[p.k]+'. Source opens in a new tab."></a>';
+      });
+      // one point: its value to the side. Several: each value above its own dot
+      if(r.pts.length>1) r.pts.forEach(function(p,i){out+='<span class="hr-v '+(i%2?'dn':'up')+'" style="left:'+X(p.h)+'%">'+p.lab+'</span>';});
+      else out+='<span class="hr-v'+(X(r.pts[0].h)>84?' left':'')+'" style="left:'+X(r.pts[0].h)+'%">'+r.pts[0].lab+'</span>';
+      out+='</div></div>';
+    });
+    hr.innerHTML=grid.replace('<div class="hr-grid"','<div class="hr-grid"')+'</div>'+out+ax+'</div></div><div class="tip" role="tooltip"></div>';
+    var tip=hr.querySelector('.tip');
+    function show(d){
+      var ij=d.getAttribute('data-i').split('.'),r=HOURS[+ij[0]],p=r.pts[+ij[1]];
+      tip.innerHTML='<b>'+p.lab+' · '+KIND[p.k]+'</b>'+p.say+'<i>'+r.co+', '+r.when+'. Click for the source.</i>';
+      var hb=hr.getBoundingClientRect(),db=d.getBoundingClientRect();
+      tip.classList.add('on');
+      var x=db.left-hb.left+db.width/2-tip.offsetWidth/2;x=Math.max(0,Math.min(hb.width-tip.offsetWidth,x));
+      tip.style.left=x+'px';tip.style.top=(db.top-hb.top-tip.offsetHeight-10)+'px';
+    }
+    hr.querySelectorAll('.dot').forEach(function(d){
+      d.addEventListener('mouseenter',function(){show(d);});d.addEventListener('focus',function(){show(d);});
+      d.addEventListener('mouseleave',function(){tip.classList.remove('on');});d.addEventListener('blur',function(){tip.classList.remove('on');});
+    });
+  }
   var io=new IntersectionObserver(function(es){
     es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target);}});
   },{threshold:0.1,rootMargin:'0px 0px -6% 0px'});

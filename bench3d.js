@@ -1,15 +1,17 @@
 /* ============================================================
-   Φ · THE BENCH — the club's two machines, live.
+   Φ · THE BENCH — the club's machines, live.
 
    Geometry: the official MuJoCo Menagerie models (unitree_go2,
    trs_so_arm100), exported by the club to assets/robots/*.json|bin.
    Nothing here is drawn by hand.
 
    The interaction follows each robot's real control surface:
-   · the arm takes a target for its gripper, and inverse kinematics
-     turns that into one angle per joint, as LeRobot does;
-   · the Go2 Air takes body commands only (go there, sit, stay; its
-     joint-level API is EDU-only). It walks with planted feet: each
+   · each arm takes a target for its gripper, and inverse kinematics
+     turns that into one angle per joint, as LeRobot does. Two of them
+     fold a towel in half and open it out again, on a loop. The motion
+     is scripted here, not a learned policy;
+   · the Go2 Air takes body commands only (go there, sit, stay, hello;
+     its joint-level API is EDU-only). It walks with planted feet: each
      foot stays put on the floor until its turn to step.
 
    If WebGL or any asset fails, the still pictures underneath stay.
@@ -66,64 +68,70 @@ async function boot() {
   floor.receiveShadow = true;
   root.add(floor);
 
-  /* ---------- load both robots ---------- */
+  /* ---------- load the robots ---------- */
   const PALETTE = {        // Menagerie colours -> the machines as they look on our bench
     go2:   (c) => c[0] < 0.05 ? 0x1f1e1c : c[2] > c[0] + 0.05 ? 0x9c9c9a : c[0] > 0.97 ? 0xe9e9e6 : 0xd2d2cf,
     so101: (c) => c[0] < 0.2 ? 0x262523 : 0xeeede9,
   };
-  const [go2, arm] = await Promise.all([loadRobot("go2"), loadRobot("so101")]);
-  root.add(go2.root, arm.root);
+  const fetched = new Map();
+  const [go2, armL, armR] = await Promise.all([loadRobot("go2"), loadRobot("so101"), loadRobot("so101")]);
 
-  // true scale, just nearer the viewer. On a portrait screen the arm stands in
-  // closer beside the dog, so the camera does not have to back far away.
-  const ARM_WIDE = new THREE.Vector3(0.36, 0.2, 0), ARM_NARROW = new THREE.Vector3(0.3, 0.0, 0);
-  const ARM_AT = ARM_WIDE.clone();
-  arm.root.position.copy(ARM_AT);
-  arm.root.rotation.z = -0.35;
+  // the folding rig: two arms side by side facing a towel, as on our table.
+  // Rig frame: +x runs from the arms towards the towel, z up.
+  const rig = new THREE.Group();
+  root.add(go2.root, rig);
+  rig.add(armL.root, armR.root);
+  const SEP = 0.2;                              // each arm's base sits SEP either side of the middle
 
   stage.appendChild(canvas);
 
   /* ---------- kinematics helpers ---------- */
-  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3();
+  const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
   function setQ(j, v) {
     j.q = Math.min(j.range[1], Math.max(j.range[0], v));
     j.pivot.quaternion.setFromAxisAngle(j.axis, j.q);
   }
-  function solve3(A, b) {
-    const m = A.map((r, i) => [...r, b[i]]);
-    for (let c = 0; c < 3; c++) {
-      let p = c; for (let r = c + 1; r < 3; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+  function solveN(A, b) {               // Gaussian elimination with partial pivoting
+    const n = b.length, m = A.map((r, i) => [...r, b[i]]);
+    for (let c = 0; c < n; c++) {
+      let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
       [m[c], m[p]] = [m[p], m[c]];
       const d = m[c][c] || 1e-12;
-      for (let r = 0; r < 3; r++) if (r !== c) { const f = m[r][c] / d; for (let k = c; k < 4; k++) m[r][k] -= f * m[c][k]; }
+      for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c] / d; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; }
     }
-    return [m[0][3] / (m[0][0] || 1e-12), m[1][3] / (m[1][1] || 1e-12), m[2][3] / (m[2][2] || 1e-12)];
+    return m.map((r, i) => r[n] / (r[i] || 1e-12));
   }
-  // damped least squares, Jacobian by finite differences on the real chain
-  function ik(chainTop, joints, eff, target, iters, lambda, rest, restW) {
-    const J = joints.map(() => [0, 0, 0]);
+  // damped least squares, Jacobian by finite differences on the real chain.
+  // pts: [[node, localPoint, worldTarget, weight], ...]
+  const cur = [new THREE.Vector3(), new THREE.Vector3()], probeV = new THREE.Vector3();
+  function ik(chainTop, joints, pts, iters, lambda, rest, restW) {
+    const where = () => { chainTop.updateMatrixWorld(true); pts.forEach((p, i) => p[0].localToWorld(cur[i].copy(p[1]))); };
     for (let it = 0; it < iters; it++) {
-      chainTop.updateMatrixWorld(true);
-      eff.node.content.localToWorld(v1.copy(eff.local));
-      const e = v3.subVectors(target, v1);
-      if (e.lengthSq() < 1e-9) break;
+      where();
+      const e = [], J = joints.map(() => []);
+      let err = 0;
+      pts.forEach((p, i) => { const w = Math.sqrt(p[3]); const d = v3.subVectors(p[2], cur[i]); e.push(d.x * w, d.y * w, d.z * w); err += d.lengthSq(); });
+      if (err < 1e-10) break;
       joints.forEach((j, k) => {
         const q = j.q; setQ(j, q + 1e-3); chainTop.updateMatrixWorld(true);
-        eff.node.content.localToWorld(v2.copy(eff.local));
-        J[k][0] = (v2.x - v1.x) * 1e3; J[k][1] = (v2.y - v1.y) * 1e3; J[k][2] = (v2.z - v1.z) * 1e3;
+        pts.forEach((p, i) => {
+          p[0].localToWorld(probeV.copy(p[1]));
+          const w = Math.sqrt(p[3]) * 1e3;
+          J[k].push((probeV.x - cur[i].x) * w, (probeV.y - cur[i].y) * w, (probeV.z - cur[i].z) * w);
+        });
         setQ(j, q);
       });
-      const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const H = joints.map((_, r) => joints.map((_, c) => {
         let s = r === c ? lambda * lambda : 0;
-        for (const col of J) s += col[r] * col[c];
-        A[r][c] = s;
-      }
-      const y = solve3(A, [e.x, e.y, e.z]);
+        for (let i = 0; i < e.length; i++) s += J[r][i] * J[c][i];
+        return s;
+      }));
+      const g = joints.map((_, r) => { let s = 0; for (let i = 0; i < e.length; i++) s += J[r][i] * e[i]; return s; });
+      const dq = solveN(H, g);
       joints.forEach((j, k) => {
-        let dq = J[k][0] * y[0] + J[k][1] * y[1] + J[k][2] * y[2];
-        if (rest) dq += restW * (rest[k] - j.q);
-        setQ(j, j.q + Math.max(-0.25, Math.min(0.25, dq)));
+        let d = dq[k];
+        if (rest && rest[k] != null) d += restW * (rest[k] - j.q);
+        setQ(j, j.q + Math.max(-0.25, Math.min(0.25, d)));
       });
     }
     chainTop.updateMatrixWorld(true);
@@ -134,23 +142,157 @@ async function boot() {
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const ease = (s) => s * s * (3 - 2 * s);
 
-  /* ---------- the arm ---------- */
-  const A = {
-    j: ["Rotation", "Pitch", "Elbow", "Wrist_Pitch"].map(n => arm.joint(n)),
-    roll: arm.joint("Wrist_Roll"), jaw: arm.joint("Jaw"),
-    eff: { node: arm.nodes[arm.meta.tcp.body], local: new THREE.Vector3().fromArray(arm.meta.tcp.pos) },
-    target: new THREE.Vector3(), goal: new THREE.Vector3(),
-    dragging: false, released: -1e9, dragPlane: new THREE.Plane(), t: 0,
-  };
-  [0, -1.9, 1.7, 0.9].forEach((q, k) => setQ(A.j[k], q));
-  setQ(A.roll, 0); setQ(A.jaw, 0.4);
+  /* ---------- the two arms ---------- */
   const ARM_REST = [0, -1.9, 1.7, 0.9];
-  function armIdle(t, out) {
-    // a slow figure of eight in front of the arm, the way a held arm settles
-    const lx = 0.19 + 0.035 * Math.sin(t * 0.42), ly = -0.05 + 0.07 * Math.sin(t * 0.27), lz = 0.21 + 0.035 * Math.sin(t * 0.61);
-    return arm.root.localToWorld(out.set(lx, ly, lz));
+  const JAW = { open: 0.8, shut: 0.02, rest: 0.3, drag: 0.95 };
+  const AUX = 0.06;                     // a point 6 cm back up the gripper, to keep it pointing down
+  const arms = [armL, armR].map((r, i) => {
+    const side = i === 0 ? 1 : -1;
+    const a = {
+      r, side, i,
+      j: ["Rotation", "Pitch", "Elbow", "Wrist_Pitch"].map(n => r.joint(n)),
+      roll: r.joint("Wrist_Roll"), jaw: r.joint("Jaw"),
+      hand: r.nodes[r.meta.tcp.body].content,
+      tip: new THREE.Vector3().fromArray(r.meta.tcp.pos),
+      goal: new THREE.Vector3(), target: new THREE.Vector3(), from: new THREE.Vector3(),
+      jawGoal: 0.3, down: 1, dragging: false, plane: new THREE.Plane(),
+    };
+    a.aux = a.tip.clone().multiplyScalar(1 - AUX / a.tip.length());
+    ARM_REST.forEach((q, k) => setQ(a.j[k], q)); setQ(a.roll, 0); setQ(a.jaw, JAW.rest);
+    r.meshes.forEach(m => { m.userData.arm = i; });
+    return a;
+  });
+  // which way does an arm face at rest? Turn each so it faces the towel (rig +x),
+  // angled a touch inwards, the way a bimanual pair is usually set up.
+  rig.updateMatrixWorld(true);
+  arms.forEach(a => {
+    a.hand.localToWorld(v1.copy(a.tip)); a.r.root.worldToLocal(v1);
+    a.r.root.rotation.z = -Math.atan2(v1.y, v1.x) - a.side * 0.12;
+    a.r.root.position.set(0, a.side * SEP, 0);
+  });
+
+  /* ---------- the towel ---------- */
+  // Inextensible fold: the far half curls round a crease of radius r and lies
+  // back over the near half. Both grippers hold the far corners, so the edge
+  // between them stays straight and the cloth sags a little in between.
+  const TOWEL = { L: 0.2, W: 0.24, cx: 0.2, r: 0.006, th: 0, om: 0, held: false, falling: false };
+  const NS = 44, NW = 12;
+  function clothAt(s, w, th, out) {
+    const { r, L, W, cx } = TOWEL;
+    let x = s, z = 0;
+    if (s > 0) {
+      const a = r * th;
+      if (s <= a) { const ph = s / r; x = r * Math.sin(ph); z = r * (1 - Math.cos(ph)); }
+      else { x = r * Math.sin(th) + (s - a) * Math.cos(th); z = r * (1 - Math.cos(th)) + (s - a) * Math.sin(th); }
+      const f = Math.min(1, s / (L / 2)), q = 2 * w / W, env = Math.sin(th);
+      z -= env * (0.006 * Math.sin(Math.PI * f) + 0.012 * f * f * (1 - q * q));
+      if (z < 0) z = 0;
+    }
+    return out.set(cx + x, w, z + 0.0016);
   }
-  armIdle(0, A.goal); A.target.copy(A.goal);
+  const towelGeo = new THREE.BufferGeometry();
+  {
+    const n = (NS + 1) * (NW + 1), uv = new Float32Array(n * 2), idx = [];
+    for (let i = 0; i <= NS; i++) for (let k = 0; k <= NW; k++) { const v = i * (NW + 1) + k; uv[v * 2] = i / NS; uv[v * 2 + 1] = k / NW; }
+    for (let i = 0; i < NS; i++) for (let k = 0; k < NW; k++) {
+      const a = i * (NW + 1) + k, b = a + NW + 1;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+    towelGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    towelGeo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    towelGeo.setIndex(idx);
+  }
+  function shapeTowel() {
+    const P = towelGeo.attributes.position, { L, W } = TOWEL;
+    for (let i = 0; i <= NS; i++) for (let k = 0; k <= NW; k++) {
+      clothAt(-L / 2 + L * i / NS, -W / 2 + W * k / NW, TOWEL.th, v1);
+      P.setXYZ(i * (NW + 1) + k, v1.x, v1.y, v1.z);
+    }
+    P.needsUpdate = true;
+    towelGeo.computeVertexNormals();
+    towelGeo.computeBoundingSphere();
+  }
+  const towel = new THREE.Mesh(towelGeo, new THREE.MeshStandardMaterial({
+    map: towelTexture(), roughness: 0.93, metalness: 0, side: THREE.DoubleSide, emissive: 0x000000 }));
+  towel.castShadow = towel.receiveShadow = true;
+  towel.userData.robot = "so101";
+  rig.add(towel);
+  shapeTowel();
+
+  // where each gripper takes hold: the far corners, just inside the hem
+  const lift = new THREE.Vector3();
+  const grasp = (i, th, out) => clothAt(TOWEL.L / 2 - 0.006, arms[i].side * TOWEL.W / 2 * 0.86, th, out).add(lift.set(0, 0, 0.004));
+  const above = (i, th, out) => grasp(i, th, out).add(lift.set(0, 0, 0.07));
+  const home = (i, out) => out.set(0.16, arms[i].side * (SEP - 0.04), 0.12);
+
+  /* ---------- the job: fold, look, unfold, look ---------- */
+  function plan(kind) {
+    const a = kind === "fold" ? 0 : Math.PI, b = Math.PI - a;
+    return [
+      { dur: 1.4, to: (i, o) => above(i, a, o), jaw: JAW.open, arc: 0.03 },
+      { dur: 0.75, to: (i, o) => grasp(i, a, o) },
+      { dur: 0.45, jaw: JAW.shut, grip: true },
+      { dur: 3.4, fold: [a, b] },
+      { dur: 0.4, jaw: JAW.open, release: true },
+      { dur: 0.7, to: (i, o) => above(i, b, o) },
+      { dur: 1.4, to: (i, o) => home(i, o), jaw: JAW.rest, arc: 0.02 },
+      { dur: kind === "fold" ? 2.6 : 1.8 },
+    ];
+  }
+  const job = { steps: null, k: 0, u: 0, paused: false, resumeAt: 0 };
+  function beginStep() { arms.forEach(a => a.from.copy(a.goal)); }
+  function runJob(dt, t) {
+    if (TOWEL.falling) {                        // let go mid-fold: the cloth drops to whichever side is nearer
+      const want = TOWEL.th > Math.PI / 2 ? Math.PI : 0, sg = Math.sign(want - TOWEL.th) || 1;
+      TOWEL.om += sg * 9 * dt; TOWEL.th += TOWEL.om * dt;
+      if ((want - TOWEL.th) * sg <= 0) { TOWEL.th = want; TOWEL.om = 0; TOWEL.falling = false; }
+    }
+    if (reduce || arms.some(a => a.dragging)) return;
+    if (job.paused) { if (t < job.resumeAt || TOWEL.falling) return; job.paused = false; job.steps = null; }
+    if (!job.steps) { job.steps = plan(TOWEL.th > Math.PI / 2 ? "unfold" : "fold"); job.k = 0; job.u = 0; beginStep(); }
+    const st = job.steps[job.k];
+    job.u = Math.min(1, job.u + dt / st.dur);
+    const e = ease(job.u);
+    arms.forEach((a, i) => {
+      if (st.to) {
+        st.to(i, v2); a.goal.lerpVectors(a.from, v2, e);
+        if (st.arc) a.goal.z += st.arc * Math.sin(Math.PI * job.u);
+      }
+      if (st.jaw != null) a.jawGoal = st.jaw;
+    });
+    if (st.grip && job.u > 0.6) TOWEL.held = true;
+    if (st.fold) {
+      TOWEL.th = st.fold[0] + (st.fold[1] - st.fold[0]) * e;
+      arms.forEach((a, i) => grasp(i, TOWEL.th, a.goal));
+    }
+    if (st.release && job.u > 0.3) TOWEL.held = false;
+    if (job.u >= 1) { job.k++; job.u = 0; if (job.k >= job.steps.length) job.steps = null; else beginStep(); }
+  }
+  function interrupt() {
+    job.paused = true; job.steps = null; job.resumeAt = Infinity;
+    if (TOWEL.held) { TOWEL.held = false; TOWEL.falling = true; TOWEL.om = 0; }
+  }
+
+  const axisR = new THREE.Vector3(), tgtW = new THREE.Vector3(), auxW = new THREE.Vector3();
+  function updateArms(dt) {
+    arms.forEach(a => {
+      a.down += ((a.dragging ? 0 : 1) - a.down) * Math.min(1, dt * 3);
+      if (a.dragging) a.target.lerp(a.goal, Math.min(1, dt * 18)); else a.target.copy(a.goal);
+      rig.localToWorld(tgtW.copy(a.target));
+      const pts = [[a.hand, a.tip, tgtW, 1]];
+      if (a.down > 0.02) {
+        // point the gripper down, leaning a little away from its own base
+        axisR.set(a.target.x, a.target.y - a.side * SEP, 0).normalize().multiplyScalar(0.4);
+        axisR.z = -1; axisR.normalize();
+        rig.localToWorld(auxW.copy(a.target).addScaledVector(axisR, -AUX));
+        pts.push([a.hand, a.aux, auxW, 0.5 * a.down]);
+      }
+      ik(a.r.root, a.j, pts, 4, 0.02, ARM_REST, 0.006);
+      const jw = a.dragging ? JAW.drag : a.jawGoal;
+      setQ(a.jaw, a.jaw.q + (jw - a.jaw.q) * Math.min(1, dt * 7));
+    });
+  }
+  arms.forEach((a, i) => { home(i, a.goal); a.target.copy(a.goal); });
 
   /* ---------- the dog ---------- */
   const LEGS = ["FL", "FR", "RL", "RR"];
@@ -161,14 +303,15 @@ async function boot() {
     legs: LEGS.map((L, k) => ({
       joints: ["hip", "thigh", "calf"].map(p => go2.joint(`${L}_${p}_joint`)),
       top: go2.nodes.find(n => n.name === `${L}_hip`).group,
-      eff: { node: go2.nodes[go2.meta.feet[k].body], local: new THREE.Vector3().fromArray(go2.meta.feet[k].pos) },
+      foot: go2.nodes[go2.meta.feet[k].body].content, local: new THREE.Vector3().fromArray(go2.meta.feet[k].pos),
       P: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(),
       swing: false, s: 0, dur: 0.21,
     })),
     x: -0.18, y: -0.48, yaw: 0.55, v: 0, w: 0,
     z: 0.29, pitch: 0, roll: 0, lookYaw: 0, lookPitch: 0,
     mode: reduce ? "stay" : "explore", goal: null, nextWander: 1.6, phase: 0, gait: false,
-    sit: 0, sitGoal: 0, queue: [],
+    sit: 0, sitGoal: 0,
+    hello: false, waving: false, waveT: 0, face: 0, paw: new THREE.Vector3(),
   };
   D.legs.forEach(l => { setQ(l.joints[0], 0); setQ(l.joints[1], 0.9); setQ(l.joints[2], -1.8); });
   const R2 = (x, y, yaw) => [Math.cos(yaw) * x - Math.sin(yaw) * y, Math.sin(yaw) * x + Math.cos(yaw) * y];
@@ -182,20 +325,31 @@ async function boot() {
   D.legs.forEach((l, k) => l.P.copy(nominalWorld(k)));
 
   const REGION = { x0: -0.42, x1: 0.06, y0: -0.78, y1: -0.18 };   // reset per screen in layout()
+  const RIG = { x: 0.4, y: 0.24, yaw: -0.5 };                        // reset per screen in layout()
+  const rigMid = () => { const [dx, dy] = R2(0.12, 0, RIG.yaw); return new THREE.Vector2(RIG.x + dx, RIG.y + dy); };
   function clampGoal(p) {
     const g = new THREE.Vector2(clamp(p.x, REGION.x0, REGION.x1), clamp(p.y, REGION.y0, REGION.y1));
-    const a = new THREE.Vector2(ARM_AT.x, ARM_AT.y), d = g.clone().sub(a);
-    if (d.length() < 0.42) g.copy(a.add(d.setLength(0.42)));          // walk round the arm, not through it
+    const a = rigMid(), d = g.clone().sub(a);
+    if (d.length() < 0.5) g.copy(a.add(d.setLength(0.5)));          // walk round the table, not through it
     return g;
   }
 
-  function startStep(l, k, to, dur) {
+  function startStep(l, to, dur) {
     l.from.copy(l.P); l.to.copy(to); l.s = 0; l.swing = true; l.dur = dur;
   }
 
+  // Hello: face whoever is there, sit back a little, lift a front paw and wave it.
+  function sayHello() {
+    if (D.hello) return;
+    D.goal = null; D.sitGoal = 0; D.hello = true; D.waving = false; D.waveT = 0;
+    const c = toRoot(camera.position, v1);
+    D.face = Math.atan2(c.y - D.y, c.x - D.x);
+  }
+  const WAVE = 2.8;
+
   function updateDog(dt, t, cursor) {
     // --- decide where to go ---
-    if (D.mode === "explore" && !D.goal && D.sit < 0.02 && !reduce) {
+    if (D.mode === "explore" && !D.goal && D.sit < 0.02 && !D.hello && !reduce) {
       D.nextWander -= dt;
       if (D.nextWander <= 0) {
         const a = Math.random() * Math.PI * 2, r = 0.22 + Math.random() * 0.35;
@@ -204,7 +358,13 @@ async function boot() {
       }
     }
     let vT = 0, wT = 0;
-    if (D.goal && D.sit < 0.02) {
+    if (D.hello && !D.waving) {
+      const err = wrap(D.face - D.yaw);
+      if (Math.abs(err) > 0.12) wT = clamp(2.6 * err, -1.5, 1.5);
+      else if (!D.gait && Math.abs(D.w) < 0.05 && D.sit < 0.05 && !D.legs.some(l => l.swing)) {
+        D.waving = true; D.waveT = 0; D.paw.copy(D.legs[0].P);
+      }
+    } else if (D.goal && D.sit < 0.02) {
       const dx = D.goal.x - D.x, dy = D.goal.y - D.y, dist = Math.hypot(dx, dy);
       const err = wrap(Math.atan2(dy, dx) - D.yaw);
       const vmax = D.mode === "explore" ? 0.24 : 0.42;
@@ -221,11 +381,19 @@ async function boot() {
     // --- sit and stand are a body move plus two hind steps ---
     D.sit += (D.sitGoal - D.sit) * Math.min(1, dt * 2.4);
 
+    // --- the wave: an envelope up, a few waves, back down onto the same spot ---
+    let h = 0;
+    if (D.waving) {
+      D.waveT += dt;
+      h = ease(clamp(D.waveT / 0.5, 0, 1)) * ease(clamp((WAVE - D.waveT) / 0.5, 0, 1));
+      if (D.waveT >= WAVE) { D.waving = false; D.hello = false; D.legs[0].P.copy(D.paw); h = 0; }
+    }
+
     // --- legs: trot while moving or while any foot is out of place ---
     const off = D.legs.map((l, k) => l.P.distanceTo(nominalWorld(k)));
     const moving = Math.abs(D.v) > 0.015 || Math.abs(D.w) > 0.08;
     const messy = off.some(o => o > 0.03);
-    if (!D.gait && (moving || messy)) { D.gait = true; D.phase = 0; }
+    if (!D.gait && !D.waving && (moving || messy)) { D.gait = true; D.phase = 0; }
     if (D.gait) {
       const T = 0.44, before = D.phase;
       D.phase += dt / T;
@@ -239,7 +407,7 @@ async function boot() {
           for (const k of pair(D.phase)) {
             const to = nominalWorld(k, px, py, pyaw);
             to.x += Math.cos(D.yaw) * D.v * T / 4; to.y += Math.sin(D.yaw) * D.v * T / 4;
-            if (to.distanceTo(D.legs[k].P) > 0.008) startStep(D.legs[k], k, to, T / 2);
+            if (to.distanceTo(D.legs[k].P) > 0.008) startStep(D.legs[k], to, T / 2);
           }
         }
       }
@@ -247,7 +415,7 @@ async function boot() {
       // the hind feet step in (or back out) one at a time when sitting
       [2, 3].forEach((k, i) => {
         const l = D.legs[k], want = nominalWorld(k);
-        if (!l.swing && l.P.distanceTo(want) > 0.02 && !D.legs[2 + (1 - i)].swing) startStep(l, k, want, 0.32);
+        if (!l.swing && l.P.distanceTo(want) > 0.02 && !D.legs[2 + (1 - i)].swing) startStep(l, want, 0.32);
       });
     }
     D.legs.forEach(l => {
@@ -258,12 +426,17 @@ async function boot() {
       l.P.z = FOOT_Z + 0.055 * Math.sin(Math.PI * l.s) * Math.min(1, l.from.distanceTo(l.to) / 0.04 + 0.35);
       if (l.s >= 1) { l.swing = false; l.P.copy(l.to); }
     });
+    if (D.waving) {
+      const fx = Math.cos(D.yaw), fy = Math.sin(D.yaw), wv = Math.sin(D.waveT * 10.5) * h;
+      D.legs[0].P.set(D.paw.x + fx * 0.11 * h - fy * 0.03 * wv, D.paw.y + fy * 0.11 * h + fx * 0.03 * wv,
+                      D.paw.z + 0.19 * h + 0.025 * wv);
+    }
 
     // --- the body: breathes when still, bobs when trotting, watches you ---
     const breathe = reduce ? 0 : 0.004 * Math.sin(t * 1.7);
     const bob = D.gait ? 0.007 * Math.cos(D.phase * Math.PI * 4) : 0;
     let lookY = 0, lookP = 0;
-    if (cursor && !moving && D.sit < 0.5 && !reduce) {
+    if (cursor && !moving && D.sit < 0.5 && !D.hello && !reduce) {
       const e = wrap(Math.atan2(cursor.y - D.y, cursor.x - D.x) - D.yaw);
       lookY = clamp(e, -0.6, 0.6) * 0.32;
       lookP = clamp((Math.hypot(cursor.x - D.x, cursor.y - D.y) - 0.6) * 0.15, -0.08, 0.06);
@@ -271,37 +444,23 @@ async function boot() {
     D.lookYaw += (lookY - D.lookYaw) * Math.min(1, dt * 3);
     D.lookPitch += (lookP - D.lookPitch) * Math.min(1, dt * 3);
     const zStand = 0.292 + breathe + bob, zSit = 0.215 + breathe * 0.6;
-    D.z = zStand + (zSit - zStand) * D.sit;
-    D.pitch = -0.42 * D.sit + D.lookPitch + (D.gait ? 0.012 * Math.sin(D.phase * Math.PI * 4) : 0);
-    const bx = -0.045 * D.sit;
-    const [ox, oy] = R2(bx, 0, D.yaw);
+    D.z = zStand + (zSit - zStand) * D.sit - 0.03 * h;
+    D.pitch = -0.42 * D.sit - 0.26 * h + D.lookPitch + (D.gait ? 0.012 * Math.sin(D.phase * Math.PI * 4) : 0);
+    D.roll = 0.05 * h;                              // weight onto the three feet still down
+    const bx = -0.045 * D.sit - 0.04 * h;
+    const [ox, oy] = R2(bx, -0.012 * h, D.yaw);
     D.base.group.position.set(D.x + ox, D.y + oy, D.z);
     D.base.group.quaternion.setFromEuler(new THREE.Euler(D.roll, D.pitch, D.yaw + D.lookYaw, "ZYX"));
     go2.root.updateMatrixWorld(true);
 
     // --- legs reach for their feet ---
     D.legs.forEach(l => {
-      ik(l.top, l.joints, l.eff, root.localToWorld(v3.copy(l.P)).clone(), reduce ? 6 : 3, 0.012, [0, null, null], 0);
+      ik(l.top, l.joints, [[l.foot, l.local, root.localToWorld(v2.copy(l.P)), 1]], reduce ? 6 : 3, 0.012, [0, null, null], 0);
     });
   }
 
-  function updateArm(dt, t) {
-    A.t += dt;
-    if (!A.dragging) {
-      const since = t - A.released;
-      const idle = armIdle(reduce ? 0 : A.t, v2);
-      const blend = since < 2.2 ? 0 : ease(Math.min(1, (since - 2.2) / 1.6));
-      A.goal.lerp(idle, blend * Math.min(1, dt * 3) + (since > 3.8 ? Math.min(1, dt * 2) : 0));
-    }
-    A.target.lerp(A.goal, Math.min(1, dt * (A.dragging ? 18 : 6)));
-    ik(arm.root, A.j, A.eff, A.target, 4, 0.02, ARM_REST, 0.015);
-    const jawWant = A.dragging ? 0.95 : 0.35 + (reduce ? 0 : 0.3 * Math.sin(A.t * 0.9));
-    setQ(A.jaw, A.jaw.q + (jawWant - A.jaw.q) * Math.min(1, dt * 4));
-  }
-
   /* ---------- camera and layout ---------- */
-  // three's world is (x, z, -y) of MuJoCo's, so this sits between the dog's
-  // patch of floor (y around -0.5) and the arm (y = 0.36)
+  // three's world is (x, z, -y) of MuJoCo's
   const look = new THREE.Vector3(0.06, 0.27, 0.12);
   const VIEW = new THREE.Vector3(2.2, 0.62, 1.36);              // front-right, low: you stand at the robots' level
   function layout() {
@@ -309,47 +468,81 @@ async function boot() {
     renderer.setSize(w, h, false);
     canvas.style.width = w + "px"; canvas.style.height = h + "px";
     camera.aspect = w / h;
-    // narrow screens: the arm moves in beside the dog, and the camera steps back a little
+    // narrow screens: the table moves in beside the dog, and the camera steps back a little
     const narrow = camera.aspect < 1.15;
-    ARM_AT.copy(narrow ? ARM_NARROW : ARM_WIDE); arm.root.position.copy(ARM_AT);
+    Object.assign(RIG, narrow ? { x: 0.3, y: 0.0, yaw: -0.5 } : { x: 0.34, y: 0.16, yaw: -0.5 });
+    rig.position.set(RIG.x, RIG.y, 0); rig.rotation.z = RIG.yaw;
     // a phone frame is small: keep the dog where the camera can see all of it
-    Object.assign(REGION, narrow ? { x0: -0.26, x1: 0.02, y0: -0.56, y1: -0.3 } : { x0: -0.42, x1: 0.06, y0: -0.78, y1: -0.18 });
-    look.y = narrow ? 0.2 : 0.27;
-    if (typeof D !== "undefined") { const g = clampGoal({ x: D.x, y: D.y }); if (g.x !== D.x || g.y !== D.y) D.goal = g; }
+    Object.assign(REGION, narrow ? { x0: -0.2, x1: -0.02, y0: -0.52, y1: -0.36 } : { x0: -0.42, x1: 0.06, y0: -0.78, y1: -0.18 });
+    { const g = clampGoal({ x: D.x, y: D.y }); if (g.x !== D.x || g.y !== D.y) D.goal = g; }
     scene.updateMatrixWorld(true);       // first call happens before any render
     // Fit, don't guess: step back until everywhere the dog may stand (plus its
-    // body length around it) and the whole arm project inside the frame.
+    // body length around it) and the whole table project inside the frame.
     // the Go2 is ~0.70 m long and ~0.40 m tall at the lidar: 0.31 m covers half a body in any heading
-    const R = 0.31, pts = [];
+    const R = 0.33, pts = [];
     for (const x of [REGION.x0 - R, REGION.x1 + R]) for (const y of [REGION.y0 - R, REGION.y1 + R])
       for (const z of [0, 0.4]) pts.push(toWorld(x, y, z));
-    for (const z of [0, 0.5]) pts.push(toWorld(ARM_AT.x, ARM_AT.y, z), toWorld(ARM_AT.x + 0.3, ARM_AT.y, z));
-    const ndcp = new THREE.Vector3();
+    for (const x of [-0.08, 0.34]) for (const y of [-SEP - 0.06, SEP + 0.06]) for (const z of [0, 0.34])
+      pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
+    const ndcp = new THREE.Vector3(), up = new THREE.Vector3(), right = new THREE.Vector3();
+    look.set(0.06, narrow ? 0.2 : 0.27, 0.12);
+    // fit, then slide the view so the robots sit in the middle of the frame,
+    // then fit again: a few rounds settle it
     let back = 0.3;
-    for (; back < 4; back += 0.02) {
-      camera.position.copy(look).addScaledVector(VIEW, back);
-      camera.lookAt(look); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      if (pts.every(p => { ndcp.copy(p).project(camera); return Math.abs(ndcp.x) < 0.94 && ndcp.y < 0.9 && ndcp.y > -0.97; })) break;
+    for (let round = 0; round < 4; round++) {
+      for (back = 0.3; back < 4; back += 0.02) {
+        camera.position.copy(look).addScaledVector(VIEW, back);
+        camera.lookAt(look); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+        if (pts.every(p => { ndcp.copy(p).project(camera); return Math.abs(ndcp.x) < 0.94 && Math.abs(ndcp.y) < 0.92; })) break;
+      }
+      let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+      pts.forEach(p => { ndcp.copy(p).project(camera); x0 = Math.min(x0, ndcp.x); x1 = Math.max(x1, ndcp.x); y0 = Math.min(y0, ndcp.y); y1 = Math.max(y1, ndcp.y); });
+      const half = camera.position.distanceTo(look) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      camera.matrixWorld.extractBasis(right, up, v3);
+      look.addScaledVector(right, (x0 + x1) / 2 * half * camera.aspect).addScaledVector(up, (y0 + y1) / 2 * half);
     }
+    camera.position.copy(look).addScaledVector(VIEW, back);
+    camera.lookAt(look); camera.updateMatrixWorld();
     key.position.set(look.x + 0.9, 2.7, look.z + 0.7);
     key.target.position.copy(look);
   }
   layout();
   new ResizeObserver(layout).observe(stage);
 
-  /* ---------- pointer: drag the arm, send the dog, tap to open ---------- */
+  /* ---------- pointer: drag an arm, send the dog, tap to open ---------- */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   let cursor = null, press = null, hover = null;
+  const px = { x: 0, y: 0 };
   const at = (e) => {
     const r = canvas.getBoundingClientRect();
-    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    px.x = e.clientX - r.left; px.y = e.clientY - r.top;
+    ndc.set((px.x / r.width) * 2 - 1, -(px.y / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
   };
-  const hitWhat = () => {
-    const h = ray.intersectObjects([...arm.meshes, ...go2.meshes], false)[0];
-    return h ? h.object.userData.robot : null;
+  const screen = (wp) => { const p = v4.copy(wp).project(camera); return { x: (p.x * 0.5 + 0.5) * stage.clientWidth, y: (-p.y * 0.5 + 0.5) * stage.clientHeight }; };
+  const segDist = (p, a, b) => {
+    const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy || 1;
+    const s = clamp(((p.x - a.x) * dx + (p.y - a.y) * dy) / l, 0, 1);
+    return Math.hypot(p.x - a.x - s * dx, p.y - a.y - s * dy);
   };
+  const ALL = [...armL.meshes, ...armR.meshes, towel, ...go2.meshes];
+  // what is under the pointer: the mesh itself, or, for a thin arm under a
+  // fingertip, anything within a few pixels of its links
+  function hitWhat(slop) {
+    const h = ray.intersectObjects(ALL, false)[0];
+    if (h && h.object !== towel) return { what: h.object.userData.robot, arm: h.object.userData.arm };
+    // on the towel, a gripper holding it still wins: that is what you meant to grab
+    let best = h ? { what: "so101" } : null, bd = Math.max(slop, h ? 16 : 0);
+    if (!bd) return best;
+    arms.forEach(a => {
+      const pts = [2, 3, 4, 5].map(n => screen(a.r.nodes[n].group.getWorldPosition(v1)));
+      pts.push(screen(a.hand.localToWorld(v1.copy(a.tip))));
+      for (let k = 0; k < pts.length - 1; k++) { const d = segDist(px, pts[k], pts[k + 1]); if (d < bd) { bd = d; best = { what: "so101", arm: a.i }; } }
+    });
+    if (!best && slop) { const d = screen(D.base.group.getWorldPosition(v1)); if (Math.hypot(px.x - d.x, px.y - d.y) < slop * 2) best = { what: "go2" }; }
+    return best;
+  }
   const floorPoint = () => {
     const p = ray.ray.intersectPlane(floorPlane, new THREE.Vector3());
     return p ? toRoot(p) : null;
@@ -357,13 +550,13 @@ async function boot() {
   function setHover(what) {
     if (what === hover) return;
     hover = what;
-    [go2, arm].forEach(r => r.mats.forEach(m => m.emissive.setHex(r.name === what ? 0x1a120a : 0x000000)));
-    capDog && capDog.classList.toggle("is-hot", what === "go2");
+    [go2, armL, armR].forEach(r => r.mats.forEach(m => m.emissive.setHex(r.name === what ? 0x1a120a : 0x000000)));
+    towel.material.emissive.setHex(what === "so101" ? 0x120c06 : 0x000000);
     capArm && capArm.classList.toggle("is-hot", what === "so101");
     canvas.style.cursor = what === "so101" ? "grab" : what === "go2" ? "pointer" : "crosshair";
   }
   function sendDog(p) {
-    if (!p) return;
+    if (!p || D.hello) return;
     D.goal = clampGoal(p);
     if (D.sitGoal) { D.sitGoal = 0; }
     setMode(D.mode === "explore" ? "stay" : D.mode, true);
@@ -374,16 +567,20 @@ async function boot() {
     const fp = floorPoint(); if (fp) cursor = fp;
     if (press) {
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
-      if (moved) press.moved = true;
-      if (press.what === "so101" && press.moved) {
-        A.dragging = true;
-        const p = ray.ray.intersectPlane(A.dragPlane, v1);
+      if (moved && !press.moved) {
+        press.moved = true;
+        if (press.arm != null) { interrupt(); arms[press.arm].dragging = true; }
+      }
+      const a = press.arm != null ? arms[press.arm] : null;
+      if (a && press.moved) {
+        const p = ray.ray.intersectPlane(a.plane, v1);
         if (p) {
-          const local = arm.root.worldToLocal(v2.copy(p));
-          const r = Math.hypot(local.x, local.y, local.z - 0.12);
-          if (r > 0.36) { const s = 0.36 / r; local.x *= s; local.y *= s; local.z = 0.12 + (local.z - 0.12) * s; }
-          local.z = Math.max(0.035, local.z);
-          A.goal.copy(arm.root.localToWorld(local));
+          // keep the goal inside what the arm can reach from its shoulder
+          const g = rig.worldToLocal(v2.copy(p)), sy = a.side * SEP;
+          const dx = g.x, dy = g.y - sy, dz = g.z - 0.12, r = Math.hypot(dx, dy, dz);
+          if (r > 0.36) { const s = 0.36 / r; g.set(dx * s, sy + dy * s, 0.12 + dz * s); }
+          g.z = Math.max(0.03, g.z);
+          a.goal.copy(g);
         }
         canvas.style.cursor = "grabbing";
       } else if ((press.what === "go2" || press.what === "floor") && press.moved && fp) {
@@ -391,33 +588,37 @@ async function boot() {
       }
       if (press.moved && e.cancelable && e.pointerType !== "mouse") e.preventDefault();
     } else if (e.pointerType === "mouse") {
-      setHover(hitWhat());
+      const h = hitWhat(8); setHover(h ? h.what : null);
     }
   }, { passive: false });
 
   canvas.addEventListener("pointerdown", (e) => {
     at(e);
-    const what = hitWhat() || "floor";
-    press = { x: e.clientX, y: e.clientY, what, moved: false };
-    if (what === "so101") {
-      A.eff.node.content.localToWorld(v1.copy(A.eff.local));
-      A.dragPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(v2).negate(), v1);
+    const h = hitWhat(e.pointerType === "mouse" ? 8 : 20);
+    press = { x: e.clientX, y: e.clientY, what: h ? h.what : "floor", arm: h ? h.arm : null, moved: false };
+    if (press.arm != null) {
+      const a = arms[press.arm];
+      a.hand.localToWorld(v1.copy(a.tip));
+      a.plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(v2).negate(), v1);
     }
-    if (what !== "floor" || e.pointerType === "mouse") { try { canvas.setPointerCapture(e.pointerId); } catch (_) {} }
+    if (press.what !== "floor" || e.pointerType === "mouse") { try { canvas.setPointerCapture(e.pointerId); } catch (_) {} }
   });
-  const release = (e) => {
+  const letGo = () => {
+    if (arms.some(a => a.dragging)) job.resumeAt = clock.elapsedTime + 2.2;
+    arms.forEach(a => { a.dragging = false; });
+    press = null;
+  };
+  canvas.addEventListener("pointerup", (e) => {
     if (!press) return;
     if (!press.moved) {
-      if (press.what === "go2" && capDog) location.href = capDog.href;
+      if (press.what === "go2") { sayHello(); if (note) note.textContent = SAY.hello; }
       else if (press.what === "so101" && capArm) location.href = capArm.href;
       else if (press.what === "floor") { at(e); sendDog(floorPoint()); }
     }
-    if (A.dragging) A.released = clock.elapsedTime;
-    A.dragging = false; press = null;
-    if (e.pointerType === "mouse") setHover(hitWhat());
-  };
-  canvas.addEventListener("pointerup", release);
-  canvas.addEventListener("pointercancel", () => { if (A.dragging) A.released = clock.elapsedTime; A.dragging = false; press = null; });
+    letGo();
+    if (e.pointerType === "mouse") { at(e); const h = hitWhat(8); setHover(h ? h.what : null); }
+  });
+  canvas.addEventListener("pointercancel", letGo);
   canvas.addEventListener("pointerleave", () => { cursor = null; if (!press) setHover(null); });
 
   /* ---------- the dog's commands ---------- */
@@ -425,16 +626,20 @@ async function boot() {
     explore: "Exploring. It picks its own spots, the way DimOS's exploration mode does.",
     sit: "Sitting. Hind feet step in, then the body comes down.",
     stay: "Staying. Click anywhere on the floor and it will walk there.",
+    hello: "Hello. It turns to face you, sits back on three legs and waves the fourth.",
   };
   function setMode(m, quiet) {
     D.mode = m;
     if (m === "sit") { D.goal = null; D.sitGoal = 1; } else { D.sitGoal = 0; }
     if (m === "explore") D.nextWander = 0.6;
     if (m === "stay" && !quiet) D.goal = null;
-    cmds.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cmd === m)));
+    cmds.forEach(b => { if (b.dataset.cmd !== "hello") b.setAttribute("aria-pressed", String(b.dataset.cmd === m)); });
     if (note && !quiet) note.textContent = SAY[m];
   }
-  cmds.forEach(b => b.addEventListener("click", () => setMode(b.dataset.cmd)));
+  cmds.forEach(b => b.addEventListener("click", () => {
+    if (b.dataset.cmd === "hello") { if (D.mode === "sit") setMode("stay", true); sayHello(); if (note) note.textContent = SAY.hello; }
+    else setMode(b.dataset.cmd);
+  }));
   setMode(D.mode, true);
 
   /* ---------- captions ride under their robots ---------- */
@@ -445,9 +650,12 @@ async function boot() {
     let x = (p.x * 0.5 + 0.5) * stage.clientWidth, y = (-p.y * 0.5 + 0.5) * stage.clientHeight + 18;
     const half = el.offsetWidth / 2 + 6;
     x = clamp(x, half, stage.clientWidth - half);
-    // if the other caption is already there, sit just below it instead
+    // if the other caption is in the way, slide sideways; stack below only if there is no room
     const o = placed[el.id === "cap-go2" ? "cap-so101" : "cap-go2"];
-    if (o && Math.abs(o.x - x) < (half + o.half) && Math.abs(o.y - y) < 34) y = o.y + 36;
+    if (o && Math.abs(o.x - x) < (half + o.half) && Math.abs(o.y - y) < 34) {
+      const nx = x >= o.x ? o.x + o.half + half : o.x - o.half - half;
+      if (nx - half >= 0 && nx + half <= stage.clientWidth) x = nx; else y = o.y + 36;
+    }
     y = Math.min(y, stage.clientHeight - el.offsetHeight - 4);
     placed[el.id] = { x, y, half };
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translateX(-50%)`;
@@ -458,39 +666,66 @@ async function boot() {
   let visible = true, running = false;
   new IntersectionObserver(([en]) => { visible = en.isIntersecting; if (visible) start(); }, { threshold: 0.01 }).observe(stage);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+  function step(dt, t, cur) {
+    updateDog(dt, t, cur);
+    runJob(dt, t);
+    updateArms(dt);
+    shapeTowel();
+  }
   function frame() {
     if (!visible || document.hidden) { running = false; return; }
     const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
-    updateDog(dt, t, cursor);
-    updateArm(dt, t);
+    step(dt, t, cursor);
     renderer.render(scene, camera);
     place(capDog, toWorld(D.x, D.y, 0));
-    place(capArm, toWorld(ARM_AT.x, ARM_AT.y, 0));
+    place(capArm, rig.localToWorld(v1.set(0.02, 0, 0)));
     requestAnimationFrame(frame);
   }
   function start() { if (running) return; running = true; clock.getDelta(); requestAnimationFrame(frame); }
 
   // settle a few frames before revealing, so nobody sees the legs snap into place
-  for (let i = 0; i < 40; i++) { updateDog(1 / 60, i / 60, null); updateArm(1 / 60, i / 60); }
+  for (let i = 0; i < 40; i++) step(1 / 60, i / 60, null);
+  job.steps = null;                                   // and start the towel from the top
+  arms.forEach((a, i) => { home(i, a.goal); a.target.copy(a.goal); });
   renderer.render(scene, camera);
   stage.classList.add("is-live");
   start();
 
+  /* ---------- the towel's weave ---------- */
+  function towelTexture() {
+    // an oatmeal tea towel with two red bands at each end, the club's red
+    const c = document.createElement("canvas"); c.width = c.height = 256;
+    const g = c.getContext("2d");
+    g.fillStyle = "#e7dfcf"; g.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) { g.fillStyle = `rgba(90,70,45,${0.03 + 0.03 * ((y / 2) % 2)})`; g.fillRect(0, y, 256, 1); }
+    for (let x = 0; x < 256; x += 2) { g.fillStyle = "rgba(255,250,240,0.035)"; g.fillRect(x, 0, 1, 256); }
+    g.fillStyle = "#a8473a";
+    for (const [a, b] of [[16, 24], [30, 33]]) { g.fillRect(a, 0, b - a, 256); g.fillRect(256 - b, 0, b - a, 256); }
+    g.fillStyle = "rgba(60,45,30,0.10)";              // the hem
+    g.fillRect(0, 0, 4, 256); g.fillRect(252, 0, 4, 256); g.fillRect(0, 0, 256, 3); g.fillRect(0, 253, 256, 3);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return t;
+  }
+
   /* ---------- loader ---------- */
   async function loadRobot(name) {
-    const [meta, buf] = await Promise.all([
+    if (!fetched.has(name)) fetched.set(name, Promise.all([
       fetch(`assets/robots/${name}.json`).then(r => { if (!r.ok) throw new Error(name + ".json " + r.status); return r.json(); }),
       fetch(`assets/robots/${name}.bin`).then(r => { if (!r.ok) throw new Error(name + ".bin " + r.status); return r.arrayBuffer(); }),
-    ]);
-    const geos = meta.meshes.map(mh => {
-      const q = new Int16Array(buf, mh.v[0], mh.v[1] * 3), pos = new Float32Array(mh.v[1] * 3);
-      for (let i = 0; i < mh.v[1]; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = (q[i * 3 + k] + 32767) * mh.scale[k] + mh.lo[k];
-      const idx = mh.wide ? new Uint32Array(buf, mh.i[0], mh.i[1]) : new Uint16Array(buf, mh.i[0], mh.i[1]);
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-      g.setIndex(new THREE.BufferAttribute(idx, 1));
-      return toCreasedNormals(g, Math.PI / 5);              // CAD edges stay crisp
-    });
+    ]).then(([meta, buf]) => {
+      const geos = meta.meshes.map(mh => {
+        const q = new Int16Array(buf, mh.v[0], mh.v[1] * 3), pos = new Float32Array(mh.v[1] * 3);
+        for (let i = 0; i < mh.v[1]; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = (q[i * 3 + k] + 32767) * mh.scale[k] + mh.lo[k];
+        const idx = mh.wide ? new Uint32Array(buf, mh.i[0], mh.i[1]) : new Uint16Array(buf, mh.i[0], mh.i[1]);
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        g.setIndex(new THREE.BufferAttribute(idx, 1));
+        return toCreasedNormals(g, Math.PI / 5);              // CAD edges stay crisp
+      });
+      return { meta, geos };
+    }));
+    const { meta, geos } = await fetched.get(name);
     const mats = new Map(), meshes = [];
     const mat = (rgba) => {
       const hex = PALETTE[name](rgba);

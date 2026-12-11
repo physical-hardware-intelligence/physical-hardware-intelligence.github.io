@@ -113,7 +113,8 @@ main{position:relative;z-index:1}
 .bench-stage.is-live .cap{left:0;top:0;bottom:auto}
 .cap b{font-family:var(--disp);font-size:clamp(.98rem,1.5vw,1.1rem);font-weight:600;letter-spacing:-.01em;transition:color .2s var(--ease)}
 .cap span{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
-.cap.is-hot b,.cap:hover b{color:var(--apple)}
+a.cap.is-hot b,a.cap:hover b{color:var(--apple)}
+span.cap{pointer-events:none}
 .cap:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
 .bench-cmds{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:0;margin:16px 0 0}
