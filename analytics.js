@@ -4,7 +4,7 @@
    Join, podcast episodes, and the robots (see phiCount in bench3d.js). */
 (function () {
   "use strict";
-  var CODE = "";
+  var CODE = "phi-hw";
   var seen = {};
   // count an action once per page view, so a drag or a wave is one count, not hundreds
   window.phiCount = function (name) {
