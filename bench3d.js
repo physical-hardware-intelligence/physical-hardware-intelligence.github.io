@@ -33,6 +33,7 @@ async function boot() {
   if (!(probe.getContext("webgl2") || probe.getContext("webgl"))) { noStage(); return; }
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const count = (name) => { if (window.phiCount) window.phiCount(name); };   // analytics.js; a no-op until it is switched on
   const capDog = document.getElementById("cap-go2"), capArm = document.getElementById("cap-so101");
   const cmds = Array.from(document.querySelectorAll("#dogCmds button"));
 
@@ -439,6 +440,7 @@ async function boot() {
   // Hello: face whoever is there, sit back a little, lift a front paw and wave it.
   function sayHello() {
     if (D.hello) return;
+    if (SV.mode === "home") count("dog-hello");
     D.goal = null; D.sitGoal = 0; D.hello = true; D.waving = false; D.waveT = 0;
     const c = toRoot(camera.position, v1);
     D.face = Math.atan2(c.y - D.y, c.x - D.x);
@@ -746,6 +748,7 @@ async function boot() {
   const wait = (ms) => new Promise(r => setTimeout(r, ms));
   async function openStudy(id, fromHistory, instant) {
     if (SV.mode !== "home") return;
+    count("open-" + id);
     const content = projectNode(id);
     SV.homeY = scrollY; SV.id = id; SV.mode = "study"; SV.view = VIEW_OF[id] || "all";
     const from = homeOverWindow();
@@ -890,6 +893,7 @@ async function boot() {
   }
   function sendDog(p) {
     if (!p || D.hello) return;
+    count("dog-walk");
     D.goal = clampGoal(p);
     if (D.sitGoal) { D.sitGoal = 0; }
     setMode(D.mode === "explore" ? "stay" : D.mode, true);
@@ -902,7 +906,7 @@ async function boot() {
       const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > 6;
       if (moved && !press.moved) {
         press.moved = true;
-        if (press.arm != null) { interrupt(); arms[press.arm].dragging = true; }
+        if (press.arm != null) { interrupt(); arms[press.arm].dragging = true; count("drag-arm"); }
       }
       const a = press.arm != null ? arms[press.arm] : null;
       if (a && press.moved) {
@@ -1059,6 +1063,7 @@ async function boot() {
       squint: () => CB.steps && CB.k === 4 && CB.u > 0.55,            // the cube in the air, on its way to the bin
       pair: () => job.steps && job.steps[job.k].fold && TOWEL.th > 1.35,  // the towel half over
       go2: () => D.waving && D.waveT > 0.9,                           // paw up
+      all: () => job.steps && job.steps[job.k].fold && TOWEL.th > 1.35,    // for the link preview: everyone, mid-fold
       mimic: () => false, solo: () => false,
     }[SV.view] || (() => false);
     let t = 40 / 60;

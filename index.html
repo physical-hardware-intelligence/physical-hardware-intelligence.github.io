@@ -11,7 +11,7 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="Physical Hardware Intelligence">
 <meta property="og:description" content="A hands-on robotics and embodied-AI group at Northeastern Silicon Valley.">
-<meta property="og:image" content="https://physical-hardware-intelligence.github.io/assets/phi-og.png">
+<meta property="og:image" content="https://physical-hardware-intelligence.github.io/assets/og-bench.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Phi — Physical Hardware Intelligence logo">
@@ -19,13 +19,14 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Physical Hardware Intelligence">
 <meta name="twitter:description" content="A hands-on robotics and embodied-AI group at Northeastern Silicon Valley.">
-<meta name="twitter:image" content="https://physical-hardware-intelligence.github.io/assets/phi-og.png">
+<meta name="twitter:image" content="https://physical-hardware-intelligence.github.io/assets/og-bench.png">
 
 <link rel="icon" href="assets/phi-mark-ink.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script src="analytics.js" defer></script>
 </head>
 <body>
 
@@ -70,7 +71,7 @@
         We build robots<br>that <span class="grad">learn</span>.
       </h1>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Join</a>
+        <a class="btn btn-primary" data-count="join-hero" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Join</a>
       </div>
     </div>
 
@@ -109,7 +110,7 @@
 
     <ol class="pod-grid reveal">
       <li>
-        <a class="pod" href="https://www.youtube.com/watch?v=9tf0UlU-U_8" target="_blank" rel="noopener">
+        <a class="pod" data-count="podcast-9tf0UlU-U_8" href="https://www.youtube.com/watch?v=9tf0UlU-U_8" target="_blank" rel="noopener">
           <span class="pod-thumb"><img src="assets/podcast/9tf0UlU-U_8.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
           <span class="pod-meta"><span>Fireside</span><time datetime="2026-12-05">5 Dec 2026</time></span>
           <span class="pod-title">One Robot Kit, Five Robots</span>
@@ -117,7 +118,7 @@
         </a>
       </li>
       <li>
-        <a class="pod" href="https://www.youtube.com/watch?v=XYJRIjiS3e4" target="_blank" rel="noopener">
+        <a class="pod" data-count="podcast-XYJRIjiS3e4" href="https://www.youtube.com/watch?v=XYJRIjiS3e4" target="_blank" rel="noopener">
           <span class="pod-thumb"><img src="assets/podcast/XYJRIjiS3e4.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
           <span class="pod-meta"><span>Ep 2</span><time datetime="2026-10-26">26 Oct 2026</time></span>
           <span class="pod-title">Building an Open-Source Humanoid</span>
@@ -125,7 +126,7 @@
         </a>
       </li>
       <li>
-        <a class="pod" href="https://www.youtube.com/watch?v=WwYgWjzday0" target="_blank" rel="noopener">
+        <a class="pod" data-count="podcast-WwYgWjzday0" href="https://www.youtube.com/watch?v=WwYgWjzday0" target="_blank" rel="noopener">
           <span class="pod-thumb"><img src="assets/podcast/WwYgWjzday0.webp" width="960" height="540" alt="" loading="lazy" decoding="async"><span class="pod-play" aria-hidden="true"></span></span>
           <span class="pod-meta"><span>Ep 1</span><time datetime="2026-09-28">28 Sep 2026</time></span>
           <span class="pod-title">Robot Learning from Human Video</span>
@@ -134,7 +135,7 @@
       </li>
     </ol>
 
-    <a class="pod-all reveal" href="https://www.youtube.com/@physicalhardwareintelligence" target="_blank" rel="noopener">
+    <a class="pod-all reveal" data-count="podcast-all" href="https://www.youtube.com/@physicalhardwareintelligence" target="_blank" rel="noopener">
       Every episode on YouTube<span class="ext" aria-hidden="true">&#8599;</span>
     </a>
   </section>
@@ -148,7 +149,7 @@
       <h2 class="join-title">Come make a robot move.</h2>
       <p class="join-lede">Any program, any level. There's a rung for you.</p>
       <div class="join-cta">
-        <a class="btn btn-primary btn-lg" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Sign up to join <span aria-hidden="true">→</span></a>
+        <a class="btn btn-primary btn-lg" data-count="join-section" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Sign up to join <span aria-hidden="true">→</span></a>
         <a class="btn btn-ghost btn-lg" href="https://www.linkedin.com/company/physical-hardware-intelligence/" target="_blank" rel="noopener">Follow on LinkedIn</a>
       </div>
 
@@ -236,7 +237,7 @@
     <a href="blog/index.html">Writing</a>
     <a href="https://github.com/physical-hardware-intelligence/phi" target="_blank" rel="noopener">GitHub</a>
     <a href="https://www.linkedin.com/company/physical-hardware-intelligence/" target="_blank" rel="noopener">LinkedIn</a>
-    <a href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Join</a>
+    <a data-count="join-footer" href="https://forms.cloud.microsoft/Pages/ResponsePage.aspx?id=gcLuqKOqrk2sm5o5i5IV5_XW0Gxffs5BlTccyZJVve9UNFZFQkJENkM0TDhVV01POFlXWEM2VzVGMS4u" target="_blank" rel="noopener">Join</a>
   </div>
   <p class="footer-fine">Open source · built by the club.</p>
 </footer>
