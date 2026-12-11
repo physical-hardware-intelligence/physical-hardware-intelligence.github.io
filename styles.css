@@ -126,7 +126,6 @@ span.cap{pointer-events:none}
 @media (hover:hover){ .bench-cmds button:hover{color:var(--ink);border-color:var(--ink);position:relative;z-index:1} }
 .bench-cmds button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper);position:relative;z-index:1}
 .bench-cmds button:focus-visible{outline:2px solid var(--ink);outline-offset:2px;position:relative;z-index:2}
-.bench-note{max-width:50ch;min-height:2.6em;margin:12px auto 0;font-size:.98rem;color:var(--ink-2);line-height:1.5}
 @media (max-width:560px){
   .bench-stage{height:min(78vw,380px)}
   .cap span{display:none}

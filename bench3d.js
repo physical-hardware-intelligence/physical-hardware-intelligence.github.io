@@ -28,7 +28,6 @@ async function boot() {
 
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const capDog = document.getElementById("cap-go2"), capArm = document.getElementById("cap-so101");
-  const note = document.getElementById("benchNote");
   const cmds = Array.from(document.querySelectorAll("#dogCmds button"));
 
   /* ---------- renderer, scene, light ---------- */
@@ -611,7 +610,7 @@ async function boot() {
   canvas.addEventListener("pointerup", (e) => {
     if (!press) return;
     if (!press.moved) {
-      if (press.what === "go2") { sayHello(); if (note) note.textContent = SAY.hello; }
+      if (press.what === "go2") sayHello();
       else if (press.what === "so101" && capArm) location.href = capArm.href;
       else if (press.what === "floor") { at(e); sendDog(floorPoint()); }
     }
@@ -622,22 +621,15 @@ async function boot() {
   canvas.addEventListener("pointerleave", () => { cursor = null; if (!press) setHover(null); });
 
   /* ---------- the dog's commands ---------- */
-  const SAY = {
-    explore: "Exploring. It picks its own spots, the way DimOS's exploration mode does.",
-    sit: "Sitting. Hind feet step in, then the body comes down.",
-    stay: "Staying. Click anywhere on the floor and it will walk there.",
-    hello: "Hello. It turns to face you, sits back on three legs and waves the fourth.",
-  };
   function setMode(m, quiet) {
     D.mode = m;
     if (m === "sit") { D.goal = null; D.sitGoal = 1; } else { D.sitGoal = 0; }
     if (m === "explore") D.nextWander = 0.6;
     if (m === "stay" && !quiet) D.goal = null;
     cmds.forEach(b => { if (b.dataset.cmd !== "hello") b.setAttribute("aria-pressed", String(b.dataset.cmd === m)); });
-    if (note && !quiet) note.textContent = SAY[m];
   }
   cmds.forEach(b => b.addEventListener("click", () => {
-    if (b.dataset.cmd === "hello") { if (D.mode === "sit") setMode("stay", true); sayHello(); if (note) note.textContent = SAY.hello; }
+    if (b.dataset.cmd === "hello") { if (D.mode === "sit") setMode("stay", true); sayHello(); }
     else setMode(b.dataset.cmd);
   }));
   setMode(D.mode, true);
