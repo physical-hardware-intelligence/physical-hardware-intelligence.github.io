@@ -21,7 +21,9 @@ import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 
 // On the research page there is no hero bench: the stage is a fixed layer from
 // the start, and the robot follows whichever project you are reading.
-const PAGE = document.body.dataset.stage === "research" && matchMedia("(min-width:901px)").matches;
+// ?still=<project> renders that project's robot once, for the phone stills
+const STILL = document.body.dataset.stage === "research" && new URLSearchParams(location.search).get("still");
+const PAGE = !!STILL || (document.body.dataset.stage === "research" && matchMedia("(min-width:901px)").matches);
 const stage = document.getElementById("benchStage") || (PAGE ? document.createElement("div") : null);
 const noStage = () => document.documentElement.classList.remove("has-stage");
 if (stage) boot().catch(err => { noStage(); console.warn("bench: staying on the stills", err); });
@@ -227,7 +229,7 @@ async function boot() {
      sets it down somewhere new. Scripted here, as the towel is. */
   const CUBE = 0.035, BIN = { x: 0.15, y: SEP + 0.13, w: 0.11, h: 0.05, t: 0.004 };
   const cubeMat = new THREE.MeshStandardMaterial({ color: 0xb23a2e, roughness: 0.55, emissive: 0x000000 });
-  const binMat = new THREE.MeshStandardMaterial({ color: 0x8f877b, roughness: 0.75, side: THREE.DoubleSide, emissive: 0x000000 });
+  const binMat = new THREE.MeshStandardMaterial({ color: 0xc4baa8, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x000000 });
   const cube = new THREE.Mesh(new THREE.BoxGeometry(CUBE, CUBE, CUBE), cubeMat);
   const bin = new THREE.Group(), binParts = [];
   for (const [w, d, h, x, y, z] of [
@@ -641,7 +643,8 @@ async function boot() {
   function shotFor(view) {
     const vw = innerWidth, vh = innerHeight, navH = navEl ? navEl.offsetHeight : 64;
     let A;
-    if (wideStudy()) {
+    if (STILL) A = { x0: 0, x1: vw, y0: 0, y1: vh };
+    else if (wideStudy()) {
       const colEl = PAGE ? document.querySelector(".rs-toc") : studyEl.querySelector(".study-col");
       const col = colEl.getBoundingClientRect();
       A = { x0: Math.min(col.right + 24, vw * 0.62), x1: vw - 16, y0: navH, y1: vh };
@@ -1045,6 +1048,31 @@ async function boot() {
   arms.forEach((a, i) => { home(i, a.goal); a.target.copy(a.goal); });
   renderer.render(scene, camera);
   stage.classList.add("is-live");
+  if (STILL) {
+    // one deterministic moment per project, then hand the frame to the capture script
+    document.documentElement.classList.add("still");
+    liftStage(true);
+    SV.view = VIEW_OF[STILL] || "all";
+    for (let i = 0; i < 12; i++) fadeRobots(1);
+    if (SV.view === "go2") sayHello();
+    const done = {
+      squint: () => CB.steps && CB.k === 4 && CB.u > 0.55,            // the cube in the air, on its way to the bin
+      pair: () => job.steps && job.steps[job.k].fold && TOWEL.th > 1.35,  // the towel half over
+      go2: () => D.waving && D.waveT > 0.9,                           // paw up
+      mimic: () => false, solo: () => false,
+    }[SV.view] || (() => false);
+    let t = 40 / 60;
+    for (let i = 0; i < 4000 && !done(); i++, t += 1 / 60) {
+      if (SV.view === "mimic") { MIMIC.goal.set(0.14, SEP - 0.12, 0.27); MIMIC.at = t; }
+      if (SV.view === "solo" && i > 240) break;
+      if (SV.view === "mimic" && i > 180) break;
+      step(1 / 60, t, null);
+    }
+    SV.to = shotFor(SV.view); applyShot(SV.to, SV.to, 1);
+    window.__still = () => { renderer.render(scene, camera); return canvas.toDataURL("image/png"); };
+    document.documentElement.setAttribute("data-still-ready", "1");
+    return;
+  }
   if (PAGE) {
     liftStage(true);
     SV.to = shotFor("all"); applyShot(SV.to, SV.to, 1);

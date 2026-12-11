@@ -169,6 +169,13 @@
   }
 
 
+  /* phones: no live stage, so each project shows its robot as a still */
+  .pj-still{display:none}
+  @media (max-width:900px){ .pj-still{display:block;width:auto;max-width:min(100%,420px);max-height:300px;height:auto;margin:20px auto 0} }
+  /* ?still=<project>: only the canvas, on nothing, for the phone stills */
+  html.still body>*:not(canvas){display:none!important}
+  html.still,html.still body{background:transparent}
+  html.still body::before,html.still body::after{display:none}
   /* the robot stands to the right of the text, fixed, and follows the project you read */
   @media (min-width:901px){
     html.has-stage main{pointer-events:none}
@@ -224,6 +231,7 @@
     </div>
     <h2 class="reveal">Sim-to-real RL with Squint</h2>
     <p class="pj-dek reveal">Trained only in simulation, then run on our arm.</p>
+    <img class="pj-still" src="assets/research/still-squint.webp" width="485" height="638" alt="The SO-101 carrying the red cube to the bin." loading="lazy" decoding="async">
 
     <div class="pj-body">
       <div class="pj-text reveal">
@@ -312,6 +320,7 @@
     </div>
     <h2 class="reveal">Two-arm laundry folding</h2>
     <p class="pj-dek reveal">Reproducing <cite><a href="https://arxiv.org/abs/2606.27163" target="_blank" rel="noopener">Learning to Fold</a></cite> (Larchenko, 2026) on our arms.</p>
+    <img class="pj-still" src="assets/research/still-folding.webp" width="835" height="578" alt="Two SO-101 arms folding a towel in half." loading="lazy" decoding="async">
 
     <div class="pj-body solo">
       <div class="pj-text reveal">
@@ -403,6 +412,7 @@
     </div>
     <h2 class="reveal">Phi Studio</h2>
     <p class="pj-dek reveal">One local app for the SO-101 loop: set up, teleoperate, record, inspect, train, evaluate.</p>
+    <img class="pj-still" src="assets/research/still-studio.webp" width="215" height="656" alt="An SO-101 arm." loading="lazy" decoding="async">
 
     <div class="pj-body">
       <div class="pj-text reveal">
@@ -435,6 +445,7 @@
     </div>
     <h2 class="reveal">robo_mimic</h2>
     <p class="pj-dek reveal">Drive the arm with your hand, seen by one ordinary webcam.</p>
+    <img class="pj-still" src="assets/research/still-robo-mimic.webp" width="369" height="671" alt="An SO-101 arm reaching up, as if following a hand." loading="lazy" decoding="async">
 
     <div class="pj-body">
       <div class="pj-text reveal">
@@ -469,6 +480,7 @@
     </div>
     <h2 class="reveal">Go2 + DimOS</h2>
     <p class="pj-dek reveal">Mapping, navigation and an agent on our Unitree Go2 Air, through Dimensional&rsquo;s DimOS.</p>
+    <img class="pj-still" src="assets/research/still-go2.webp" width="397" height="476" alt="The Unitree Go2 Air lifting a front paw." loading="lazy" decoding="async">
 
     <div class="pj-body">
       <div class="pj-text reveal">
@@ -547,7 +559,7 @@
   vids.forEach(function(v){vo.observe(v);});
 })();
 </script>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 <script type="module" src="bench3d.js"></script>
 </body>
 </html>

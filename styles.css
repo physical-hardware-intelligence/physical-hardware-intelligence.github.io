@@ -372,3 +372,4 @@ html.is-study main,html.is-study .footer{display:none}
     background:var(--paper);border-radius:16px 16px 0 0;box-shadow:0 -1px 0 var(--line-2),0 -24px 50px -36px rgba(43,33,24,.4)}
 }
 @media (prefers-reduced-motion:reduce){ .study-col,main,.footer{transition:none} }
+.study .pj-still{display:none!important}   /* the live robot is already there */
