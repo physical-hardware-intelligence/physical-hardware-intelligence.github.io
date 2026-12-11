@@ -467,6 +467,7 @@ async function boot() {
     renderer.setSize(w, h, false);
     canvas.style.width = w + "px"; canvas.style.height = h + "px";
     camera.aspect = w / h;
+    camera.clearViewOffset();
     // narrow screens: the table moves in beside the dog, and the camera steps back a little
     const narrow = camera.aspect < 1.15;
     Object.assign(RIG, narrow ? { x: 0.3, y: 0.0, yaw: -0.5 } : { x: 0.34, y: 0.16, yaw: -0.5 });
@@ -500,10 +501,101 @@ async function boot() {
       camera.matrixWorld.extractBasis(right, up, v3);
       look.addScaledVector(right, (x0 + x1) / 2 * half * camera.aspect).addScaledVector(up, (y0 + y1) / 2 * half);
     }
-    camera.position.copy(look).addScaledVector(VIEW, back);
-    camera.lookAt(look); camera.updateMatrixWorld();
+    CAM.n.pos.copy(look).addScaledVector(VIEW, back); CAM.n.look.copy(look);
     key.position.set(look.x + 0.9, 2.7, look.z + 0.7);
     key.target.position.copy(look);
+    focusShot();
+    applyCam();
+  }
+
+  /* ---------- the project panel: the camera walks up to the arms ---------- */
+  // Two shots: the bench as a whole (n), and the arms framed in whatever part of
+  // the stage the panel leaves free (f). The view slides between them.
+  const CAM = { n: { pos: new THREE.Vector3(), look: new THREE.Vector3() },
+                f: { pos: new THREE.Vector3(), look: new THREE.Vector3(), ox: 0, oy: 0 }, p: 0, goal: 0 };
+  const sheet = document.getElementById("sheet"), frameEl = document.getElementById("sheetFrame");
+  const navEl = document.getElementById("nav");
+  const side = () => !matchMedia("(max-width:860px)").matches;          // panel on the right, or from the bottom
+  function freeArea() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!sheet) return { x0: 0, x1: w, y0: 0, y1: h };
+    if (side()) {
+      const left = stage.getBoundingClientRect().left;
+      return { x0: 0, x1: clamp(innerWidth - sheet.offsetWidth - left, w * 0.3, w), y0: 0, y1: h };
+    }
+    const top = (navEl ? navEl.offsetHeight : 56);                        // where the stage will sit once scrolled
+    return { x0: 0, x1: w, y0: 0, y1: clamp(innerHeight - sheet.offsetHeight - top, h * 0.4, h) };
+  }
+  function focusShot() {
+    const w = stage.clientWidth, h = stage.clientHeight, A = freeArea();
+    const fw = (A.x1 - A.x0) / w, fh = (A.y1 - A.y0) / h;
+    CAM.f.ox = w / 2 - (A.x0 + A.x1) / 2; CAM.f.oy = h / 2 - (A.y0 + A.y1) / 2;
+    const L = rig.localToWorld(new THREE.Vector3(0.12, 0, 0.1)), dir = new THREE.Vector3(VIEW.x, VIEW.y * 1.7, VIEW.z).normalize();
+    const pts = [];
+    for (const x of [-0.08, 0.32]) for (const y of [-SEP - 0.05, SEP + 0.05]) for (const z of [0, 0.3])
+      pts.push(rig.localToWorld(new THREE.Vector3(x, y, z)));
+    const q = new THREE.Vector3();
+    let d = 0.6;
+    for (; d < 5; d += 0.02) {
+      camera.position.copy(L).addScaledVector(dir, d); camera.lookAt(L); camera.updateMatrixWorld();
+      if (pts.every(p => { q.copy(p).project(camera); return Math.abs(q.x) < fw * 0.8 && Math.abs(q.y) < fh * 0.66; })) break;
+    }
+    CAM.f.pos.copy(L).addScaledVector(dir, d); CAM.f.look.copy(L);
+  }
+  const lookNow = new THREE.Vector3();
+  function applyCam() {
+    const t = CAM.p, e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;   // ease in and out
+    camera.position.lerpVectors(CAM.n.pos, CAM.f.pos, e);
+    lookNow.lerpVectors(CAM.n.look, CAM.f.look, e);
+    camera.lookAt(lookNow);
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (e > 0.0005) camera.setViewOffset(w, h, CAM.f.ox * e, CAM.f.oy * e, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  }
+
+  let opened = false, pushed = false, lockTimer = 0;
+  function warm() { if (frameEl && !frameEl.src) frameEl.src = "research.html?embed=folding"; }
+  if (frameEl) frameEl.addEventListener("load", () => sheet.classList.add("is-ready"));
+  function openProject(fromHistory) {
+    if (!sheet || opened) return;
+    opened = true; warm();
+    // bring the bench into place: centred beside the panel, or just under the nav above it
+    const r = stage.getBoundingClientRect(), navH = navEl ? navEl.offsetHeight : 56;
+    const y = side() ? scrollY + r.top + r.height / 2 - (innerHeight + navH) / 2 : scrollY + r.top - navH;
+    if (Math.abs(y - scrollY) > 4) window.scrollTo({ top: Math.max(0, y), behavior: reduce ? "instant" : "smooth" });
+    clearTimeout(lockTimer);
+    lockTimer = setTimeout(() => { if (opened) document.documentElement.classList.add("sheet-lock"); }, reduce ? 0 : 650);
+    focusShot(); CAM.goal = 1;
+    sheet.classList.add("is-open"); sheet.setAttribute("aria-hidden", "false");
+    stage.classList.add("is-focus");
+    if (!fromHistory) { history.pushState({ project: "folding" }, "", "#folding"); pushed = true; }
+    setTimeout(() => { const b = document.getElementById("sheetClose"); b && b.focus({ preventScroll: true }); }, 400);
+    start();
+  }
+  function closeProject(fromHistory) {
+    if (!opened) return;
+    opened = false; CAM.goal = 0; clearTimeout(lockTimer);
+    sheet.classList.remove("is-open"); sheet.setAttribute("aria-hidden", "true");
+    stage.classList.remove("is-focus");
+    document.documentElement.classList.remove("sheet-lock");
+    if (!fromHistory) {
+      if (pushed) { pushed = false; history.back(); }
+      else history.replaceState(null, "", location.pathname + location.search);
+    }
+    start();
+  }
+  if (sheet) {
+    document.getElementById("sheetClose").addEventListener("click", () => closeProject());
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && opened) closeProject(); });
+    addEventListener("message", (e) => { if (e.origin === location.origin && e.data === "phi:close") closeProject(); });
+    addEventListener("popstate", () => { if (location.hash === "#folding") openProject(true); else { pushed = false; closeProject(true); } });
+    if (capArm) {
+      capArm.addEventListener("pointerenter", warm);
+      capArm.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault(); openProject();
+      });
+    }
   }
   layout();
   new ResizeObserver(layout).observe(stage);
@@ -588,6 +680,7 @@ async function boot() {
       if (press.moved && e.cancelable && e.pointerType !== "mouse") e.preventDefault();
     } else if (e.pointerType === "mouse") {
       const h = hitWhat(8); setHover(h ? h.what : null);
+      if (h && h.what === "so101") warm();
     }
   }, { passive: false });
 
@@ -595,6 +688,7 @@ async function boot() {
     at(e);
     const h = hitWhat(e.pointerType === "mouse" ? 8 : 20);
     press = { x: e.clientX, y: e.clientY, what: h ? h.what : "floor", arm: h ? h.arm : null, moved: false };
+    if (press.what === "so101") warm();
     if (press.arm != null) {
       const a = arms[press.arm];
       a.hand.localToWorld(v1.copy(a.tip));
@@ -611,7 +705,7 @@ async function boot() {
     if (!press) return;
     if (!press.moved) {
       if (press.what === "go2") sayHello();
-      else if (press.what === "so101" && capArm) location.href = capArm.href;
+      else if (press.what === "so101") { if (sheet) openProject(); else if (capArm) location.href = capArm.href; }
       else if (press.what === "floor") { at(e); sendDog(floorPoint()); }
     }
     letGo();
@@ -668,6 +762,10 @@ async function boot() {
     if (!visible || document.hidden) { running = false; return; }
     const dt = Math.min(clock.getDelta(), 1 / 20), t = clock.elapsedTime;
     step(dt, t, cursor);
+    if (CAM.p !== CAM.goal) {
+      CAM.p = reduce ? CAM.goal : clamp(CAM.p + Math.sign(CAM.goal - CAM.p) * dt / 0.95, 0, 1);
+      applyCam();
+    }
     renderer.render(scene, camera);
     place(capDog, toWorld(D.x, D.y, 0));
     place(capArm, rig.localToWorld(v1.set(0.02, 0, 0)));
@@ -682,6 +780,7 @@ async function boot() {
   renderer.render(scene, camera);
   stage.classList.add("is-live");
   start();
+  if (location.hash === "#folding") openProject(true);
 
   /* ---------- the towel's weave ---------- */
   function towelTexture() {

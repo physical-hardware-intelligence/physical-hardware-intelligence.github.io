@@ -343,3 +343,27 @@ html.intro-lock,html.intro-lock body{overflow:hidden}
   .sched-next li{grid-template-columns:1fr}
   .sched-next li span,.sched-next b{grid-column:1}
 }
+
+/* ---- the project panel: opens beside the bench, the robots stay ---- */
+.sheet{position:fixed;z-index:200;top:0;right:0;bottom:0;width:min(620px,48vw);display:flex;flex-direction:column;
+  background:var(--paper);box-shadow:-1px 0 0 var(--line-2),-30px 0 70px -40px rgba(43,33,24,.45);
+  transform:translateX(103%);visibility:hidden;
+  transition:transform .5s cubic-bezier(.5,0,.75,0),visibility 0s linear .5s}
+.sheet.is-open{transform:none;visibility:visible;transition:transform .75s cubic-bezier(.16,.84,.24,1),visibility 0s}
+.sheet iframe{flex:1;width:100%;border:0;background:transparent;opacity:0;transition:opacity .45s var(--ease) .2s}
+.sheet.is-ready iframe{opacity:1}
+.sheet-bar{position:absolute;top:14px;right:16px;z-index:2;display:flex;gap:8px}
+.sheet-btn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;padding:0;cursor:pointer;
+  background:var(--paper);border:1px solid var(--line-2);color:var(--ink);font:400 18px/1 var(--serif);
+  transition:border-color .2s var(--ease),color .2s var(--ease)}
+.sheet-btn:hover{border-color:var(--ink)}
+.sheet-btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+html.sheet-lock{overflow:hidden}
+.cap{transition:opacity .35s var(--ease)}
+.bench-stage.is-focus .cap{opacity:0;pointer-events:none}
+@media (max-width:860px){
+  .sheet{top:auto;left:0;width:auto;height:64vh;height:64dvh;border-radius:16px 16px 0 0;transform:translateY(103%);
+    box-shadow:0 -1px 0 var(--line-2),0 -30px 70px -40px rgba(43,33,24,.45)}
+  .sheet-bar{top:10px;right:12px}
+}
+@media (prefers-reduced-motion:reduce){ .sheet,.sheet.is-open{transition:none} }

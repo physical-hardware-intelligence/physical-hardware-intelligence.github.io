@@ -16,6 +16,7 @@
      overflow:hidden before the browser can make its jump, so the anchor is
      swallowed and you land at the top of the page instead. Skip it. */
   const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (location.hash && !target) { intro.remove(); return; }   // e.g. #folding: the bench opens that project
   if (target) {
     intro.remove();
     // instant, not the smooth default: arriving from another page should land

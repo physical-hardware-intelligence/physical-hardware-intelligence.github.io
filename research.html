@@ -18,6 +18,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400;1,9..144,500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>
+/* ?embed=folding: the homepage shows one project in a side panel */
+(function(){var m=/[?&]embed=([\w-]+)/.exec(location.search);if(!m)return;
+  var d=document.documentElement;d.classList.add('embed');d.setAttribute('data-embed',m[1]);
+  document.write('<base target="_top">');})();
+</script>
 <style>
   .rs-hero{max-width:var(--maxw);margin:0 auto;padding:clamp(88px,11vh,114px) clamp(20px,5vw,44px) 0}
   .rs-hero h1.eyebrow{font-family:var(--mono);font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--ink);margin:0 0 clamp(18px,2.4vw,26px)}
@@ -48,7 +54,7 @@
 
   /* one project */
   .pj{max-width:var(--maxw);margin:0 auto;padding:clamp(64px,8vw,104px) clamp(20px,5vw,44px) 0;scroll-margin-top:72px}
-  .pj-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;
+  .pj-head{scroll-margin-top:96px;display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px;
     border-bottom:1px solid var(--ink);padding-bottom:10px}
   .pj-n{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3)}
   .pj h2{font-size:clamp(1.75rem,3.9vw,2.7rem);letter-spacing:-.015em;line-height:1.06;margin:clamp(18px,2.4vw,26px) 0 0;max-width:22ch}
@@ -166,6 +172,12 @@
   @media (prefers-reduced-motion:reduce){
     .reveal,.reveal.vis{opacity:1!important;animation:none!important}
   }
+
+  /* embedded in the homepage panel: just the one project */
+  html.embed,html.embed body{background:transparent}
+  html.embed .nav,html.embed .footer,html.embed main>*{display:none}
+  html.embed main>.pj.embed-on{display:block;padding-top:64px;padding-bottom:48px}
+  html.embed .reveal{opacity:1!important;transform:none!important;animation:none!important}
 </style>
 </head>
 <body>
@@ -505,6 +517,24 @@
   var tg=document.getElementById('navToggle'),lk=document.getElementById('navLinks');
   if(tg&&lk)tg.addEventListener('click',function(){
     var o=lk.classList.toggle('open');tg.setAttribute('aria-expanded',o?'true':'false');});
+
+  var emb=document.documentElement.getAttribute('data-embed');
+  if(emb){
+    var sec=document.getElementById(emb); if(sec) sec.classList.add('embed-on');
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&window.parent!==window) window.parent.postMessage('phi:close',location.origin); });
+  }
+  else if(location.hash){
+    var tg=document.getElementById(location.hash.slice(1));
+    if(tg){
+      if('scrollRestoration' in history) history.scrollRestoration='manual';
+      var user=false;['wheel','touchstart','keydown'].forEach(function(t){addEventListener(t,function(){user=true;},{once:true,passive:true});});
+      var at=tg.querySelector('.pj-head')||tg;   // the project's own first line, not the padding above it
+      var jump=function(){ if(!user) at.scrollIntoView({behavior:'instant',block:'start'}); };
+      requestAnimationFrame(jump);
+      if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){requestAnimationFrame(jump);});
+      window.addEventListener('load',function(){requestAnimationFrame(jump);},{once:true});
+    }
+  }
 
   var io=new IntersectionObserver(function(es){
     es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('vis');io.unobserve(e.target);}});
